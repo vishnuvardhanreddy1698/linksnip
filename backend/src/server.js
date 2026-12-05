@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import './config/env.js' // must stay first: loads .env before anything reads process.env
 import { createApp } from './app.js'
 import { supabase } from './db/supabase.js'
 

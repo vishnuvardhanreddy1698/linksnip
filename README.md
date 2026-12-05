@@ -499,7 +499,7 @@ Node.js 20+, npm 10+, a free [Supabase](https://supabase.com) account.
 ### 1. Clone
 
 ```bash
-git clone https://github.com/<your-username>/linksnip.git
+git clone https://github.com/vishnuvardhanreddy1698/linksnip.git
 cd linksnip
 ```
 
@@ -621,7 +621,7 @@ Browser
 ```bash
 git init && git add . && git commit -m "feat: LinkSnip full-stack URL shortener"
 git branch -M main
-git remote add origin https://github.com/<your-username>/linksnip.git
+git remote add origin https://github.com/vishnuvardhanreddy1698/linksnip.git
 git push -u origin main
 ```
 
@@ -671,7 +671,7 @@ after a pause takes 30–50 seconds. Open the health URL once before demoing.
 |---|---|
 | Frontend (Vercel) | _to be filled after Step 3_ |
 | API (Render) | _to be filled after Step 2_ |
-| Repository | _to be filled after Step 1_ |
+| Repository | <https://github.com/vishnuvardhanreddy1698/linksnip> |
 
 ---
 

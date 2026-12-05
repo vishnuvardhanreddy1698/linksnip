@@ -2,14 +2,16 @@
   "name": "linksnip-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "LinkSnip API — Express + Supabase PostgreSQL + JWT",
+  "description": "LinkSnip API \u2014 Express + Supabase PostgreSQL + JWT",
   "type": "module",
   "main": "src/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/"
+    "test": "node --test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

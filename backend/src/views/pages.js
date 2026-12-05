@@ -31,7 +31,8 @@ const shell = (title, body, accent = '#6366F1') => `<!doctype html>
 </body>
 </html>`
 
-const home = () => (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '')
+const home = () =>
+  (process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || '/').replace(/\/+$/, '') || '/'
 
 export function notFoundPage() {
   return shell(

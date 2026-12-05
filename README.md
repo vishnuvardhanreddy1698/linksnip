@@ -130,7 +130,7 @@ LinkSnip addresses each of these directly.
 | Auth | `jsonwebtoken` + `bcryptjs` | Stateless sessions; passwords hashed with bcrypt (cost 12) |
 | Database | Supabase PostgreSQL | Managed Postgres, free tier, SQL editor for migrations |
 | DB client | `@supabase/supabase-js` | Service-role client, server-side only |
-| Deploy | Vercel (frontend) + Render (backend) | Free tiers, Git-based deploys |
+| Deploy | Render — one web service for API + SPA · Supabase for Postgres | One URL, no CORS, one free tier |
 
 ---
 
@@ -484,7 +484,8 @@ linksnip/
 │       └── 001_init.sql
 ├── docs/
 │   └── screenshots/
-├── render.yaml
+├── package.json          # root scripts: build (both sides), start, test
+├── render.yaml           # single-service Blueprint
 └── README.md
 ```
 
@@ -536,7 +537,17 @@ npm run dev                # http://localhost:5173
 
 Open <http://localhost:5173>, register, create a link, click it, and open the stats panel.
 
-### 5. Tests
+### 5. Run it exactly as it deploys (one service, one port)
+
+```bash
+npm run build     # installs both sides and builds the SPA into frontend/dist
+npm start         # http://localhost:5000 serves the API *and* the app
+```
+
+Open <http://localhost:5000>. Same origin, no CORS, short links on port 5000 —
+this is the Render shape.
+
+### 6. Tests
 
 ```bash
 cd backend
@@ -570,8 +581,8 @@ An optional real-browser smoke test (12 checks) lives in `backend/tests/e2e/smok
 | `SUPABASE_URL` | `https://abcd1234.supabase.co` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `eyJhbGciOi...` | Server-side key — **never** expose to the browser |
 | `JWT_SECRET` | `openssl rand -hex 32` | Signs and verifies session tokens |
-| `CLIENT_URL` | `http://localhost:5173` | CORS allow-list (the deployed Vercel origin) |
-| `BASE_URL` | `http://localhost:5000` | Public origin used to build short links |
+| `CLIENT_URL` | `http://localhost:5173` | Optional. CORS allow-list; not needed on a single-service deploy |
+| `BASE_URL` | `http://localhost:5000` | Optional. Public origin for short links; falls back to `RENDER_EXTERNAL_URL`, then `localhost` |
 
 ### `frontend/.env`
 
@@ -605,75 +616,79 @@ Vite inlines `VITE_*` values at **build** time — rebuild after changing them o
 
 ## 17. Deployment Details
 
+**Target: one Render web service + Supabase PostgreSQL.** The Express app serves the REST API,
+the short-link redirects *and* the built React bundle, so there is one URL, no CORS configuration
+and no second platform to keep in sync.
+
 ```
 Browser
-  │
-  ├── https://<your-app>.vercel.app      → static SPA (Vite build)
-  │        └── fetch → VITE_API_URL
-  │
-  └── https://<your-api>.onrender.com    → Express API
-           ├── GET /:code                → 302 to the original URL
-           └── supabase-js (service role) → Supabase PostgreSQL
+  │  https://<your-service>.onrender.com
+  ├── GET /              → built React app (frontend/dist)
+  ├── GET /dashboard     → same SPA (client-side routing, index.html never cached)
+  ├── GET /:code         → 302 to the original URL
+  └── /api/*             → Express REST API
+                └── supabase-js (service role) → Supabase PostgreSQL
 ```
 
-### Step 1 — Push to GitHub
+Why one service: a single free-tier instance, a single URL to submit, and no CORS bugs. Render
+injects `RENDER_EXTERNAL_URL`, which the app uses for both short-link generation and the CORS
+allow-list — so neither `BASE_URL` nor `CLIENT_URL` needs to be set by hand.
 
-```bash
-git init && git add . && git commit -m "feat: LinkSnip full-stack URL shortener"
-git branch -M main
-git remote add origin https://github.com/vishnuvardhanreddy1698/linksnip.git
-git push -u origin main
-```
+### Step 1 — Supabase (once)
 
-### Step 2 — Deploy the API to Render
+1. <https://supabase.com/dashboard> → **New project** · name `linksnip` · region **Mumbai
+   (ap-south-1)** · set a database password.
+2. Copy the migration to your clipboard:
 
-1. [dashboard.render.com](https://dashboard.render.com) → **New → Web Service** → connect the repo.
-2. **Root Directory:** `backend` · **Runtime:** Node · **Build:** `npm install` · **Start:** `npm start`
-   · **Health check path:** `/api/health`
-3. Environment variables: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`
-   (`openssl rand -hex 32`), `CLIENT_URL` (the Vercel URL — add it after step 3, then redeploy),
-   `BASE_URL` = the Render URL, e.g. `https://linksnip-api.onrender.com`.
-4. Deploy and confirm `https://<your-api>.onrender.com/api/health` returns `{"status":"ok"}`.
+   ```powershell
+   Get-Content .\supabase\migrations\001_init.sql -Raw | Set-Clipboard
+   ```
 
-> `render.yaml` in the repo root does the same thing as a Blueprint: **New → Blueprint**.
+3. Dashboard → **SQL Editor → New query** → paste → **Run**. Expect *"Success. No rows returned"*.
+   **Table Editor** should now list `users`, `links`, `clicks`.
+4. **Project Settings → API** → copy the **Project URL** and the **secret / service_role** key.
 
-**Free-tier note:** Render spins the service down after ~15 minutes idle, so the first request
-after a pause takes 30–50 seconds. Open the health URL once before demoing.
+### Step 2 — Render
 
-### Step 3 — Deploy the frontend to Vercel
+1. <https://dashboard.render.com> → **New → Blueprint** → connect this repository → **Apply**.
+   `render.yaml` sets the runtime, build command (`npm run build`), start command (`npm start`)
+   and health check.
+2. Paste the two Supabase values when prompted (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+   `JWT_SECRET` is generated by Render. `NODE_ENV=production` is preset.
+3. Deploy. The first build installs both sides and compiles the SPA — about 3–5 minutes.
+4. Open `https://<your-service>.onrender.com/api/health` → `{"status":"ok"}`.
 
-1. [vercel.com/new](https://vercel.com/new) → import the repo.
-2. **Root Directory:** `frontend` · **Framework:** Vite (auto-detected) · Build `npm run build`,
-   output `dist`.
-3. Environment variables:
-   - `VITE_API_URL` = `https://<your-api>.onrender.com/api`
-   - `VITE_BASE_URL` = `https://<your-api>.onrender.com`
-4. Deploy. `frontend/vercel.json` already rewrites all paths to `index.html`, so deep links like
-   `/dashboard` work on refresh.
-5. Go back to Render and set `CLIENT_URL` to the Vercel URL, then redeploy the API so CORS allows it.
+> **Free tier:** the service sleeps after ~15 minutes idle and takes 30–50 s to wake. Open the URL
+> once before a demo or a viva.
 
-### Step 4 — Verify end to end
+### Step 3 — Verify end to end
 
 | Check | Expected |
 |---|---|
-| Open the Vercel URL | Landing page with the indigo hero |
+| Open the Render URL | Landing page with the indigo hero |
 | Register | Redirected to `/dashboard` |
-| Create a link | Appears in the list with a 6-char code |
+| Create a link | Appears with a 6-char code, short URL on the Render domain |
 | Copy + open the short URL | Redirects to the original site |
 | Open **Stats** | Total clicks = 1, today's bar = 1 |
 | Toggle dark mode, reload | Stays dark |
 | Pause the link, open it again | "Link off" page, HTTP 410 |
 | Delete the link | Disappears; empty state returns |
+| `GET /nonexistent` | Styled 404 page |
+
+### Alternative — split frontend and backend
+
+`frontend/vercel.json` is still in the repo, so a two-platform setup works too: Render the API
+from `backend/` with `CLIENT_URL` set to the Vercel origin, and Vercel the SPA from `frontend/` with
+`VITE_API_URL` and `VITE_BASE_URL` pointing at the Render URL. Both sides must be rebuilt whenever
+either URL changes. Not required for submission.
 
 ### Live URLs
 
 | Resource | URL |
 |---|---|
-| Frontend (Vercel) | _to be filled after Step 3_ |
-| API (Render) | _to be filled after Step 2_ |
+| App (Render) | _to be filled after Step 2_ |
+| API health | `https://<your-service>.onrender.com/api/health` |
 | Repository | <https://github.com/vishnuvardhanreddy1698/linksnip> |
-
----
 
 ## 18. Future Enhancements
 

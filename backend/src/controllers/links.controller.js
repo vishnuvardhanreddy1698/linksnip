@@ -11,7 +11,13 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_GENERATE_ATTEMPTS = 5
 
 function shortUrlFor(code) {
-  const base = (process.env.BASE_URL || 'http://localhost:5000').replace(/\/+$/, '')
+  // BASE_URL wins; otherwise Render injects RENDER_EXTERNAL_URL, so a
+  // single-service deploy builds correct links with no manual config.
+  const base = (
+    process.env.BASE_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    `http://localhost:${process.env.PORT || 5000}`
+  ).replace(/\/+$/, '')
   return `${base}/${code}`
 }
 

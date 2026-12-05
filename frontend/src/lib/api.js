@@ -1,5 +1,15 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '')
-export const BASE_URL = (import.meta.env.VITE_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '')
+// Dev: Vite on :5173 talks to the API on :5000.
+// Production: the API serves this bundle, so everything is same-origin and
+// no VITE_* variable is needed at all.
+const ORIGIN = typeof window !== 'undefined' ? window.location.origin : ''
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : `${ORIGIN}/api`)
+).replace(/\/+$/, '')
+
+export const BASE_URL = (
+  import.meta.env.VITE_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000' : ORIGIN)
+).replace(/\/+$/, '')
 
 const TOKEN_KEY = 'linksnip_token'
 

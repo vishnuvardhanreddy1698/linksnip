@@ -1,0 +1,15 @@
+{
+  "name": "linksnip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LinkSnip — full-stack URL shortener. One Render service serves the API and the built React app.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "node backend/src/server.js",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix frontend run dev",
+    "test": "npm --prefix backend test"
+  }
+}

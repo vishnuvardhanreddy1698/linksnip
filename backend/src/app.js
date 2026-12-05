@@ -1,8 +1,18 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import authRoutes from './routes/auth.js'
 import linkRoutes from './routes/links.js'
 import createRedirectRouter from './routes/redirect.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// Built SPA. Present on a single-service deploy (Render) and in local
+// production builds; absent during `vite dev`, where Vite serves it.
+const CLIENT_DIST = path.resolve(__dirname, '../../frontend/dist')
+// Client-side routes that must render the SPA, never a short-code lookup.
+const SPA_ROUTES = ['/', '/login', '/register', '/dashboard']
 
 /**
  * Builds the Express app around an injected database client.
@@ -16,7 +26,13 @@ export function createApp(db) {
   app.disable('x-powered-by')
 
   const allowedOrigins = new Set(
-    [process.env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173']
+    [
+      process.env.CLIENT_URL,
+      process.env.BASE_URL,
+      process.env.RENDER_EXTERNAL_URL, // injected by Render: same-origin deploy
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ]
       .filter(Boolean)
       .map((o) => o.replace(/\/+$/, ''))
   )
@@ -45,6 +61,29 @@ export function createApp(db) {
 
   // Unknown /api/* must be JSON, not the HTML 404 page.
   app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint not found' }))
+
+  // Static SPA (single-service deploy). Hashed assets get a long cache;
+  // index.html must never be cached, or users get a stale bundle.
+  if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
+    app.use(
+      express.static(CLIENT_DIST, {
+        index: false,
+        setHeaders(res, filePath) {
+          res.setHeader(
+            'Cache-Control',
+            filePath.endsWith('index.html')
+              ? 'no-cache'
+              : 'public, max-age=31536000, immutable'
+          )
+        },
+      })
+    )
+    app.get(SPA_ROUTES, (req, res) =>
+      res.sendFile(path.join(CLIENT_DIST, 'index.html'), {
+        headers: { 'Cache-Control': 'no-cache' },
+      })
+    )
+  }
 
   // Public short-link redirect lives at the root.
   app.use('/', createRedirectRouter(db))

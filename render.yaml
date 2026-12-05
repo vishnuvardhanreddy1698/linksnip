@@ -1,12 +1,13 @@
-# Render Blueprint — deploy the LinkSnip API straight from this repo.
-# Render Dashboard -> New -> Blueprint -> pick this repo.
+# Single-service deployment: one Render web service serves the REST API,
+# the short-link redirects AND the built React app (same origin, no CORS).
+# Render Dashboard -> New -> Blueprint -> pick this repo -> Apply.
 services:
   - type: web
-    name: linksnip-api
+    name: linksnip
     runtime: node
     plan: free
-    rootDir: backend
-    buildCommand: npm install
+    rootDir: .
+    buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: true
@@ -14,12 +15,10 @@ services:
       - key: NODE_ENV
         value: production
       - key: JWT_SECRET
-        generateValue: true        # Render generates a strong secret for you
+        generateValue: true      # Render generates a strong secret
       - key: SUPABASE_URL
-        sync: false                # prompted for on first deploy
+        sync: false              # paste your project URL on first deploy
       - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: CLIENT_URL
-        sync: false                # e.g. https://linksnip.vercel.app
-      - key: BASE_URL
-        sync: false                # e.g. https://linksnip-api.onrender.com
+        sync: false              # paste the secret / service_role key
+# BASE_URL and CLIENT_URL are intentionally omitted:
+# Render injects RENDER_EXTERNAL_URL, which the app uses for both.

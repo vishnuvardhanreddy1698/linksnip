@@ -227,9 +227,13 @@ unexpected into a `500` JSON response and logs it. CORS rejections return `403`,
 ## 9. Supabase Integration
 
 1. Create a project at [supabase.com](https://supabase.com) (free tier is enough).
-2. Open **SQL Editor** and run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql)
-   — it creates the extension, three tables, indexes, the atomic counter function and all RLS
-   policies in one idempotent script.
+2. Run the migrations in order — `001_init.sql` creates the extension, three tables, indexes,
+   the atomic counter function and all RLS policies; `002_grants.sql` grants the API roles access
+   to those tables. Both are idempotent.
+   - **SQL Editor:** paste and run [`001_init.sql`](supabase/migrations/001_init.sql), then
+     [`002_grants.sql`](supabase/migrations/002_grants.sql).
+   - **CLI:** `npx supabase@latest link --project-ref <ref>` then
+     `npx supabase@latest db push --remote --yes`.
 3. Copy **Project URL** and the **service_role key** from *Project Settings → API* into the backend
    `.env`.
 
@@ -256,7 +260,8 @@ write another user's rows.
 
 ## 10. Database Schema
 
-Migration: [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql)
+Migrations: [`001_init.sql`](supabase/migrations/001_init.sql) (schema, indexes, function, RLS) and
+[`002_grants.sql`](supabase/migrations/002_grants.sql) (role grants).
 
 ### `users`
 
@@ -481,7 +486,8 @@ linksnip/
 │
 ├── supabase/
 │   └── migrations/
-│       └── 001_init.sql
+│       ├── 001_init.sql
+│       └── 002_grants.sql
 ├── docs/
 │   └── screenshots/
 ├── package.json          # root scripts: build (both sides), start, test

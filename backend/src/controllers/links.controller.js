@@ -1,11 +1,4 @@
-import {
-  generateCode,
-  isValidHttpUrl,
-  normalizeUrl,
-  SHORT_CODE_RE,
-  MAX_CODE_LENGTH,
-  RESERVED_CODES,
-} from '../lib/validation.js'
+import { generateCode } from '../lib/validation.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_GENERATE_ATTEMPTS = 5
@@ -46,22 +39,7 @@ export function createLinksController(db) {
     /** POST /api/links */
     async create(req, res, next) {
       try {
-        const rawUrl = String(req.body?.original_url ?? req.body?.url ?? '').trim()
-        const title = req.body?.title == null ? null : String(req.body.title).trim()
-        const customCode = req.body?.short_code == null ? '' : String(req.body.short_code).trim()
-
-        const errors = {}
-        if (!rawUrl) errors.original_url = 'A URL is required.'
-        else if (!isValidHttpUrl(normalizeUrl(rawUrl))) errors.original_url = 'Enter a valid http(s) URL.'
-        if (title && title.length > 120) errors.title = 'Title must be 120 characters or fewer.'
-        if (customCode) {
-          if (customCode.length > MAX_CODE_LENGTH) errors.short_code = `Short code must be at most ${MAX_CODE_LENGTH} characters.`
-          else if (!SHORT_CODE_RE.test(customCode)) errors.short_code = 'Use letters, numbers and hyphens only.'
-          else if (RESERVED_CODES.has(customCode.toLowerCase())) errors.short_code = 'That short code is reserved.'
-        }
-        if (Object.keys(errors).length) return res.status(400).json({ error: 'Validation failed', errors })
-
-        const original_url = normalizeUrl(rawUrl)
+        const { original_url, title, short_code: customCode } = req.validated
 
         let short_code = customCode
         if (short_code) {
@@ -127,22 +105,7 @@ export function createLinksController(db) {
     /** PATCH /api/links/:id  — title and/or is_active */
     async update(req, res, next) {
       try {
-        const patch = {}
-
-        if (req.body?.title !== undefined) {
-          const title = req.body.title === null ? null : String(req.body.title).trim()
-          if (title && title.length > 120) {
-            return res.status(400).json({ error: 'Validation failed', errors: { title: 'Title must be 120 characters or fewer.' } })
-          }
-          patch.title = title || null
-        }
-
-        if (req.body?.is_active !== undefined) {
-          if (typeof req.body.is_active !== 'boolean') {
-            return res.status(400).json({ error: 'Validation failed', errors: { is_active: 'is_active must be a boolean.' } })
-          }
-          patch.is_active = req.body.is_active
-        }
+        const patch = req.validated
 
         if (!Object.keys(patch).length) {
           return res.status(400).json({ error: 'Nothing to update. Send `title` and/or `is_active`.' })

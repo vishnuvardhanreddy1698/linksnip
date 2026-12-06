@@ -36,3 +36,39 @@ export function normalizeUrl(value) {
   const trimmed = value.trim()
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
+
+/**
+ * Blocks destinations that would let a short link probe the host's own
+ * network (SSRF): loopback, link-local, RFC1918 and container DNS names.
+ * Set ALLOW_PRIVATE_URLS=1 for local development.
+ */
+export function isPrivateHost(value) {
+  if (process.env.ALLOW_PRIVATE_URLS === '1') return false
+  let hostname
+  try {
+    hostname = new URL(value).hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  } catch {
+    return false
+  }
+
+  if (
+    ['localhost', '0.0.0.0', '::1', '::'].includes(hostname) ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
+  ) {
+    return true
+  }
+
+  const v4 = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!v4) return false
+  const a = Number(v4[1])
+  const b = Number(v4[2])
+  return (
+    a === 0 || a === 10 || a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}

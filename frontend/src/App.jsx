@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar.jsx'
 import Landing from './pages/Landing.jsx'
@@ -6,6 +7,22 @@ import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { useAuth } from './context/AuthContext.jsx'
+
+const TITLES = {
+  '/': 'LinkSnip — Shorten. Share. Track.',
+  '/login': 'Log in · LinkSnip',
+  '/register': 'Create account · LinkSnip',
+  '/dashboard': 'My links · LinkSnip',
+}
+
+/** Keeps the browser tab honest as the user moves between routes. */
+function RouteTitle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    document.title = TITLES[pathname] ?? 'Page not found · LinkSnip'
+  }, [pathname])
+  return null
+}
 
 function Loader() {
   return (
@@ -42,6 +59,7 @@ function GuestRoute({ children }) {
 export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
+      <RouteTitle />
       <Navbar />
       <main className="flex-1">
         <Routes>

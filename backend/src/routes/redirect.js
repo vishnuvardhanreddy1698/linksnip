@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { createHash } from 'node:crypto'
 import { notFoundPage, inactivePage, serverErrorPage } from '../views/pages.js'
 import { rateLimit } from '../middleware/rateLimit.js'
 
@@ -42,10 +43,14 @@ export default function createRedirectRouter(db) {
       // redirect lands, but a tracking failure must never block the user.
       const referrer = (req.get('referer') || '').slice(0, 500) || null
       const user_agent = (req.get('user-agent') || '').slice(0, 500) || null
+      // Salted hash: enough to deduplicate abuse, useless as an identifier.
+      const ip_hash = createHash('sha256')
+        .update(`${process.env.IP_HASH_SALT || process.env.JWT_SECRET || 'linksnip'}|${req.ip}`)
+        .digest('hex')
 
       try {
         await db.rpc('increment_link_clicks', { p_link_id: link.id })
-        await db.from('clicks').insert([{ link_id: link.id, referrer, user_agent }])
+        await db.from('clicks').insert([{ link_id: link.id, referrer, user_agent, ip_hash }])
       } catch (trackingError) {
         console.error('[redirect] click tracking failed:', trackingError?.message ?? trackingError)
       }

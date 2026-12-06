@@ -99,7 +99,9 @@ LinkSnip addresses each of these directly.
 - ✅ Click tracking — every redirect writes a `clicks` row and bumps the counter atomically
 - ✅ Stats panel: total clicks, 7-day bar chart, original URL, short URL, created date, status
 - ✅ Toggle a link active/inactive — inactive links return `410 Gone`
+- ✅ Edit a link's title inline
 - ✅ Delete a link with a confirmation dialog
+- ✅ Branded 404 pages (client route + unknown short code)
 - ✅ Public redirect endpoint at the domain root (`GET /:code`) with styled 404/410 pages
 
 ### UI/UX
@@ -124,10 +126,11 @@ LinkSnip addresses each of these directly.
 |---|---|---|
 | Frontend | React 18 + Vite 5 | Fast HMR, tiny production bundle, no framework overhead |
 | Styling | Tailwind CSS 3.4 | Design tokens as CSS variables → dark mode with zero `dark:` duplication |
-| Routing | React Router 6 | Client-side routes with protected/guest route guards |
+| Routing | React Router 7 | Client-side routes with protected/guest route guards |
 | Charts | Recharts 2 | Declarative SVG bar chart, lazily loaded so it never blocks first paint |
 | Backend | Node.js 20 + Express 4 | Minimal, explicit, easy to read and grade |
 | Auth | `jsonwebtoken` + `bcryptjs` | Stateless sessions; passwords hashed with bcrypt (cost 12) |
+| Validation | Zod | One schema per mutation, 422 + field-level errors |
 | Database | Supabase PostgreSQL | Managed Postgres, free tier, SQL editor for migrations |
 | DB client | `@supabase/supabase-js` | Service-role client, server-side only |
 | Deploy | Render — one web service for API + SPA · Supabase for Postgres | One URL, no CORS, one free tier |
@@ -202,7 +205,9 @@ and no network.
 - `controllers/*` — validation, business rules, database calls, response codes.
 - `middleware/auth.js` — `signToken()` and `requireAuth()` (Bearer token → `req.userId`).
 - `middleware/rateLimit.js` — fixed-window limiter; 20 attempts / 10 min on register and login.
-- `lib/validation.js` — URL/email checks, short-code rules, reserved codes, code generator.
+- `lib/validation.js` — URL/email checks, short-code rules, reserved codes, code generator, SSRF host guard.
+- `lib/schemas.js` + `middleware/validate.js` — Zod schemas; failures become `422` with per-field messages.
+- `middleware/rateLimit.js` — fixed-window limiter that also emits `X-RateLimit-*` and `Retry-After`.
 - `views/pages.js` — self-contained HTML for the public 404 / 410 / 500 pages, so a broken link
   still looks like LinkSnip instead of an Express stack trace.
 
@@ -221,6 +226,22 @@ keeps browsers from caching the hop, so every visit is counted.
 
 **Error handling.** Controllers use `try/catch → next(err)`; one handler in `app.js` turns anything
 unexpected into a `500` JSON response and logs it. CORS rejections return `403`, not `500`.
+`server.js` also traps `unhandledRejection` and `uncaughtException` so a stray promise cannot take
+the process down silently.
+
+**Hardening in place**
+
+| Measure | Detail |
+|---|---|
+| Security headers | Helmet with an explicit CSP, `Permissions-Policy`, `Referrer-Policy: no-referrer`, HSTS |
+| Body limit | `express.json({ limit: '10kb' })` |
+| Compression | `compression()` — gzip for anything over ~1kb |
+| Request logging | `morgan` (`combined` in production, `dev` locally), silenced in tests |
+| Tracing | Every response carries `X-Request-Id` |
+| Rate limits | register 5/min · login 10/min · link creation 20/hour/user · redirect 100/min · health 30/min |
+| Logout | Token `jti` is added to a denylist, so a logged-out JWT is rejected (401) |
+| SSRF guard | Links to loopback, link-local, RFC1918 and `.internal` hosts are refused |
+| Click privacy | IPs are stored only as a salted SHA-256 (`ip_hash`) |
 
 ---
 
@@ -260,8 +281,9 @@ write another user's rows.
 
 ## 10. Database Schema
 
-Migrations: [`001_init.sql`](supabase/migrations/001_init.sql) (schema, indexes, function, RLS) and
-[`002_grants.sql`](supabase/migrations/002_grants.sql) (role grants).
+Migrations: [`001_init.sql`](supabase/migrations/001_init.sql) (schema, indexes, function, RLS),
+[`002_grants.sql`](supabase/migrations/002_grants.sql) (role grants) and
+[`003_ip_hash.sql`](supabase/migrations/003_ip_hash.sql) (hashed click IP).
 
 ### `users`
 
@@ -297,6 +319,7 @@ Index: `(user_id, created_at DESC)` — the dashboard query.
 | `clicked_at` | `timestamptz` | NOT NULL, `default now()` |
 | `referrer` | `text` | nullable |
 | `user_agent` | `text` | nullable |
+| `ip_hash` | `text` | nullable — salted SHA-256 of the clicker's IP, never the raw address |
 
 Index: `(link_id, clicked_at DESC)` — the stats query.
 
@@ -432,7 +455,8 @@ backward compatibility:
 
 | Scope | Limit |
 |---|---|
-| `/api/auth/register`, `/api/auth/login` | 10 requests / minute / IP |
+| `POST /api/auth/register` | 5 requests / minute / IP |
+| `POST /api/auth/login` | 10 requests / minute / IP |
 | `POST /api/links` | 20 per hour per user |
 | `GET /:code` (redirects) | 100 / minute / IP |
 | `GET /api/health` | 30 / minute / IP |
@@ -445,7 +469,7 @@ the two answers.
 
 ### Status codes
 
-`200` ok · `201` created · `400` validation failed (with a per-field `errors` object) ·
+`200` ok · `201` created · `400` bad request · `422` validation failed (Zod, with a per-field `errors` object) ·
 `401` missing/invalid token · `404` not found (or not yours) · `409` email or short code taken ·
 `410` link inactive · `429` rate limited · `500` server error.
 
@@ -461,7 +485,8 @@ linksnip/
 │   │   │   ├── Landing.jsx
 │   │   │   ├── Login.jsx
 │   │   │   ├── Register.jsx
-│   │   │   └── Dashboard.jsx
+│   │   │   ├── Dashboard.jsx
+│   │   │   └── NotFound.jsx
 │   │   ├── components/
 │   │   │   ├── Navbar.jsx
 │   │   │   ├── LinkCard.jsx
@@ -492,14 +517,18 @@ linksnip/
 │   │   │   └── redirect.js
 │   │   ├── middleware/
 │   │   │   ├── auth.js
-│   │   │   └── rateLimit.js
+│   │   │   ├── rateLimit.js
+│   │   │   └── validate.js
 │   │   ├── db/
 │   │   │   └── supabase.js
 │   │   ├── controllers/
 │   │   │   ├── auth.controller.js
 │   │   │   └── links.controller.js
 │   │   ├── lib/
-│   │   │   └── validation.js
+│   │   │   ├── validation.js
+│   │   │   └── schemas.js
+│   │   ├── config/
+│   │   │   └── env.js
 │   │   ├── views/
 │   │   │   └── pages.js
 │   │   ├── app.js

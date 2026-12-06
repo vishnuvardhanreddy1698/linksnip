@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
+import compression from 'compression'
+import morgan from 'morgan'
+import { randomUUID } from 'node:crypto'
 import authRoutes from './routes/auth.js'
 import linkRoutes from './routes/links.js'
 import createRedirectRouter from './routes/redirect.js'
@@ -42,13 +45,28 @@ export function createApp(db) {
           imgSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
-          frameAncestors: ["'self'"],
+          frameAncestors: ["'none'"],
           upgradeInsecureRequests: null,
         },
       },
       crossOriginEmbedderPolicy: false,
+      referrerPolicy: { policy: 'no-referrer' },
     })
   )
+
+  // Nothing on this origin needs a camera, mic or geolocation.
+  app.use((req, res, next) => {
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+    res.setHeader('X-Request-Id', req.get('x-request-id') || randomUUID())
+    next()
+  })
+
+  app.use(compression())
+
+  // Request log. Silenced in tests so the suite output stays readable.
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'))
+  }
 
   // One response envelope for every JSON route: { message, data } on success,
   // { message, error } on failure. The legacy top-level keys are kept so older

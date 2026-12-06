@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { createLinksController } from '../controllers/links.controller.js'
 import { requireAuth } from '../middleware/auth.js'
 import { rateLimit } from '../middleware/rateLimit.js'
+import { validate } from '../middleware/validate.js'
+import { createLinkSchema, updateLinkSchema } from '../lib/schemas.js'
 
 export default function linkRoutes(db) {
   const router = Router()
@@ -18,9 +20,9 @@ export default function linkRoutes(db) {
   })
 
   router.get('/', controller.list)
-  router.post('/', createLimiter, controller.create)
+  router.post('/', createLimiter, validate(createLinkSchema), controller.create)
   router.get('/:id', controller.getOne)
-  router.patch('/:id', controller.update)
+  router.patch('/:id', validate(updateLinkSchema), controller.update)
   router.delete('/:id', controller.remove)
   router.get('/:id/stats', controller.stats)
 

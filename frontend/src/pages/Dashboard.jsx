@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import CreateLinkForm from '../components/CreateLinkForm.jsx'
 import LinkCard from '../components/LinkCard.jsx'
@@ -55,16 +55,24 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Guards the async fetch so a response arriving after unmount cannot set
+  // state on a dead component.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
     setError('')
     try {
       const payload = await api.listLinks()
-      setLinks(payload.links ?? [])
+      if (mounted.current) setLinks(payload.links ?? [])
     } catch (err) {
-      setError(err.message)
+      if (mounted.current) setError(err.message)
     } finally {
-      if (!silent) setLoading(false)
+      if (mounted.current && !silent) setLoading(false)
     }
   }, [])
 
@@ -94,6 +102,17 @@ export default function Dashboard() {
     } catch (err) {
       setLinks((current) => current.map((l) => (l.id === link.id ? { ...l, is_active: link.is_active } : l)))
       push(err.message, 'error')
+    }
+  }
+
+  const handleUpdate = async (link, patch) => {
+    try {
+      const { link: updated } = await api.updateLink(link.id, patch)
+      setLinks((current) => current.map((l) => (l.id === updated.id ? updated : l)))
+      push('Link updated', 'success')
+    } catch (err) {
+      push(err.message, 'error')
+      throw err
     }
   }
 
@@ -193,11 +212,11 @@ export default function Dashboard() {
           <div className="card overflow-hidden">
             {/* Desktop header row */}
             <div className="hidden border-b border-line bg-bg/60 px-5 py-3 md:grid md:grid-cols-12 md:gap-3">
-              <span className="md:col-span-5 text-[11px] font-bold uppercase tracking-wide text-muted">Link</span>
+              <span className="md:col-span-4 text-[11px] font-bold uppercase tracking-wide text-muted">Link</span>
               <span className="md:col-span-4 text-[11px] font-bold uppercase tracking-wide text-muted">Short URL</span>
               <span className="md:col-span-1 text-[11px] font-bold uppercase tracking-wide text-muted">Clicks</span>
               <span className="md:col-span-1 text-[11px] font-bold uppercase tracking-wide text-muted">Active</span>
-              <span className="md:col-span-1 text-right text-[11px] font-bold uppercase tracking-wide text-muted">Actions</span>
+              <span className="md:col-span-2 text-right text-[11px] font-bold uppercase tracking-wide text-muted">Actions</span>
             </div>
 
             {links.map((link) => (
@@ -207,6 +226,7 @@ export default function Dashboard() {
                 onToggle={handleToggle}
                 onDelete={setDeleteTarget}
                 onStats={setStatsLink}
+                onUpdate={handleUpdate}
                 onCopied={(message, type) => push(message, type ?? 'success')}
               />
             ))}

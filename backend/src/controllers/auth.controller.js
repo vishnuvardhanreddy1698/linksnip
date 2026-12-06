@@ -1,28 +1,24 @@
 import bcrypt from 'bcryptjs'
-import { isValidEmail, isValidHttpUrl } from '../lib/validation.js'
-import { signToken } from '../middleware/auth.js'
+import { signToken, revokeToken } from '../middleware/auth.js'
 
 const SALT_ROUNDS = 12
 const PUBLIC_FIELDS = 'id, name, email, created_at'
 
+/**
+ * Input validation lives in lib/schemas.js and runs as middleware, so every
+ * handler below receives `req.validated` already trimmed and type-checked.
+ */
 export function createAuthController(db) {
   return {
     /** POST /api/auth/register */
     async register(req, res, next) {
       try {
-        const name = String(req.body?.name ?? '').trim()
-        const email = String(req.body?.email ?? '').trim().toLowerCase()
-        const password = String(req.body?.password ?? '')
-
-        const errors = {}
-        if (name.length < 2 || name.length > 60) errors.name = 'Name must be 2–60 characters.'
-        if (!isValidEmail(email)) errors.email = 'Enter a valid email address.'
-        if (password.length < 8) errors.password = 'Password must be at least 8 characters.'
-        if (password.length > 72) errors.password = 'Password must be 72 characters or fewer.'
-        if (Object.keys(errors).length) return res.status(400).json({ error: 'Validation failed', errors })
+        const { name, email, password } = req.validated
 
         const { data: existing } = await db.from('users').select('id').eq('email', email).maybeSingle()
-        if (existing) return res.status(409).json({ error: 'An account with this email already exists.' })
+        if (existing) {
+          return res.status(409).json({ error: 'An account with this email already exists.' })
+        }
 
         const password_hash = await bcrypt.hash(password, SALT_ROUNDS)
 
@@ -33,7 +29,7 @@ export function createAuthController(db) {
           .single()
 
         if (error) {
-          // 23505 = unique_violation (race between the check above and the insert)
+          // 23505 = unique_violation (a race between the check above and the insert)
           if (error.code === '23505') {
             return res.status(409).json({ error: 'An account with this email already exists.' })
           }
@@ -49,12 +45,7 @@ export function createAuthController(db) {
     /** POST /api/auth/login */
     async login(req, res, next) {
       try {
-        const email = String(req.body?.email ?? '').trim().toLowerCase()
-        const password = String(req.body?.password ?? '')
-
-        if (!isValidEmail(email) || !password) {
-          return res.status(400).json({ error: 'Email and password are required.' })
-        }
+        const { email, password } = req.validated
 
         const { data: user, error } = await db
           .from('users')
@@ -64,7 +55,7 @@ export function createAuthController(db) {
 
         if (error) throw error
 
-        // Same message for "no such user" and "wrong password" — no account enumeration.
+        // One message for both failure modes — no account enumeration.
         const ok = user ? await bcrypt.compare(password, user.password_hash) : false
         if (!ok) return res.status(401).json({ error: 'Invalid email or password.' })
 
@@ -77,12 +68,11 @@ export function createAuthController(db) {
 
     /**
      * POST /api/auth/logout
-     * Tokens are stateless, so the server has nothing to revoke: this is a
-     * deliberate no-op that the client pairs with clearing localStorage.
-     * It exists so the API surface matches the documented contract and so a
-     * future token denylist has an obvious home.
+     * Records the token id in the denylist so the same JWT cannot be reused
+     * after the client drops it. The client also clears localStorage.
      */
     async logout(req, res) {
+      revokeToken(req.token)
       return res.status(200).json({ message: 'Logged out.' })
     },
 

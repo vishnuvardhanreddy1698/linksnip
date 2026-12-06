@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, shortUrlFor } from '../lib/api.js'
 
@@ -11,9 +11,13 @@ function Stat({ label, value, mono = false }) {
   )
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+
 export default function StatsDrawer({ link, onClose }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const panelRef = useRef(null)
 
   useEffect(() => {
     if (!link) return undefined
@@ -29,15 +33,40 @@ export default function StatsDrawer({ link, onClose }) {
     return () => { cancelled = true }
   }, [link])
 
+  // Escape closes, Tab stays inside the panel, and focus returns to whatever
+  // opened the drawer once it is gone.
   useEffect(() => {
     if (!link) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
+    const opener = document.activeElement
+    const panel = panelRef.current
+    panel?.focus()
+
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !panel) return
+      const items = panel.querySelectorAll(FOCUSABLE)
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
     document.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
+      document.body.style.overflow = previousOverflow
+      opener?.focus?.()
     }
   }, [link, onClose])
 
@@ -55,7 +84,10 @@ export default function StatsDrawer({ link, onClose }) {
         className="absolute inset-0 animate-fade-in cursor-default bg-black/40 backdrop-blur-[2px]"
       />
 
-      <aside className="relative flex h-full w-full max-w-md animate-slide-up flex-col overflow-y-auto border-l border-line bg-surface shadow-drawer sm:animate-none">
+      <aside
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative flex h-full w-full max-w-md animate-slide-up flex-col overflow-y-auto border-l border-line bg-surface shadow-drawer sm:animate-none">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-surface/95 px-5 py-4 backdrop-blur">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Link stats</p>

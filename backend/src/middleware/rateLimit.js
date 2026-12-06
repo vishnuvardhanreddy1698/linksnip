@@ -24,6 +24,10 @@ export function rateLimit({
 
     bucket.count += 1
 
+    res.set('X-RateLimit-Limit', String(max))
+    res.set('X-RateLimit-Remaining', String(Math.max(0, max - bucket.count)))
+    res.set('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)))
+
     if (bucket.count > max) {
       res.set('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)))
       return res.status(429).json({ error: message })

@@ -46,9 +46,12 @@ function Toggle({ checked, onChange, label }) {
   )
 }
 
-export default function LinkCard({ link, onToggle, onDelete, onStats, onCopied }) {
+export default function LinkCard({ link, onToggle, onDelete, onStats, onUpdate, onCopied }) {
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(link.title ?? '')
+  const [saving, setSaving] = useState(false)
   const timer = useRef(null)
   const shortUrl = shortUrlFor(link)
 
@@ -77,13 +80,51 @@ export default function LinkCard({ link, onToggle, onDelete, onStats, onCopied }
 
   const displayTitle = link.title?.trim() || link.original_url
 
+  const startEdit = () => {
+    setDraft(link.title ?? '')
+    setEditing(true)
+  }
+
+  const saveEdit = async () => {
+    setSaving(true)
+    try {
+      await onUpdate(link, { title: draft.trim() || null })
+      setEditing(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div
       className={`grid grid-cols-1 items-center gap-4 border-b border-line px-4 py-4 transition-colors last:border-0 hover:bg-primary/[0.03]
                   md:grid-cols-12 md:gap-3 md:px-5 ${link.is_active ? '' : 'opacity-70'}`}
     >
       {/* Title / destination */}
-      <div className="min-w-0 md:col-span-5">
+      <div className="min-w-0 md:col-span-4">
+        {editing ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              autoFocus
+              value={draft}
+              maxLength={120}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') saveEdit()
+                if (event.key === 'Escape') setEditing(false)
+              }}
+              aria-label="Link title"
+              placeholder="Give this link a title"
+              className="input !w-44 !py-1.5 text-sm"
+            />
+            <button type="button" onClick={saveEdit} disabled={saving} className="btn-primary !px-2.5 !py-1.5 text-xs">
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button type="button" onClick={() => setEditing(false)} className="btn-secondary !px-2.5 !py-1.5 text-xs">
+              Cancel
+            </button>
+          </div>
+        ) : (
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-semibold text-ink" title={displayTitle}>
             {displayTitle}
@@ -92,6 +133,7 @@ export default function LinkCard({ link, onToggle, onDelete, onStats, onCopied }
             <span className="pill shrink-0 bg-line/80 text-muted">Inactive</span>
           )}
         </div>
+        )}
         {link.title && (
           <p className="mt-0.5 truncate text-xs text-muted" title={link.original_url}>
             {link.original_url}
@@ -161,7 +203,18 @@ export default function LinkCard({ link, onToggle, onDelete, onStats, onCopied }
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2 md:col-span-1 md:justify-end">
+      <div className="flex items-center gap-2 md:col-span-2 md:justify-end">
+        <button
+          type="button"
+          onClick={startEdit}
+          aria-label={`Edit ${link.short_code}`}
+          title="Edit title"
+          className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface text-muted transition-colors hover:border-primary/40 hover:text-primary"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
         <button
           type="button"
           onClick={() => onStats(link)}

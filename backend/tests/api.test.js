@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { createApp } from '../src/app.js'
 import { createMemoryClient } from './memory-client.js'
 
+process.env.NODE_ENV = 'test'
 process.env.JWT_SECRET = 'test-secret-do-not-use-in-prod'
 process.env.BASE_URL = 'http://localhost:5999'
 process.env.CLIENT_URL = 'http://localhost:5173'
@@ -70,13 +71,13 @@ test('POST /api/auth/register rejects a duplicate email with 409', async () => {
   assert.equal(r.status, 409)
 })
 
-test('POST /api/auth/register validates input', async () => {
+test('POST /api/auth/register returns 422 with field errors', async () => {
   const r = await call('/api/auth/register', {
     method: 'POST',
     auth: null,
     body: { name: 'x', email: 'not-an-email', password: 'short' },
   })
-  assert.equal(r.status, 400)
+  assert.equal(r.status, 422)
   assert.ok(r.json.errors.email)
   assert.ok(r.json.errors.password)
 })
@@ -142,13 +143,16 @@ test('POST /api/links returns 409 for a taken custom code', async () => {
 
 test('POST /api/links rejects invalid URLs, bad codes and reserved codes', async () => {
   const badUrl = await call('/api/links', { method: 'POST', body: { original_url: 'javascript:alert(1)' } })
-  assert.equal(badUrl.status, 400)
+  assert.equal(badUrl.status, 422)
 
   const badCode = await call('/api/links', { method: 'POST', body: { original_url: 'https://a.com', short_code: 'no spaces' } })
-  assert.equal(badCode.status, 400)
+  assert.equal(badCode.status, 422)
 
   const reserved = await call('/api/links', { method: 'POST', body: { original_url: 'https://a.com', short_code: 'api' } })
-  assert.equal(reserved.status, 400)
+  assert.equal(reserved.status, 422)
+
+  const ssrf = await call('/api/links', { method: 'POST', body: { original_url: 'http://169.254.169.254/latest/meta-data' } })
+  assert.equal(ssrf.status, 422, 'link-local / metadata addresses must be rejected')
 })
 
 test('GET /api/links lists only the caller\'s links, newest first', async () => {
@@ -196,6 +200,7 @@ test('GET /:code redirects 302, bumps clicks and logs the click', async () => {
   const { data: clickRows } = await db.from('clicks').select('*').eq('link_id', linkId)
   assert.equal(clickRows.length, 1, 'click row inserted')
   assert.equal(clickRows[0].link_id, linkId)
+  assert.match(clickRows[0].ip_hash, /^[a-f0-9]{64}$/, 'IP stored as a sha-256 hash')
 })
 
 test('GET /api/links/:id/stats reports totals and 7 daily buckets', async () => {
@@ -241,4 +246,18 @@ test('DELETE /api/links/:id removes the link', async () => {
 test('protected routes reject a garbage token', async () => {
   const r = await call('/api/links', { auth: 'not-a-real-jwt' })
   assert.equal(r.status, 401)
+})
+
+test('POST /api/auth/logout revokes the token', async () => {
+  const fresh = await call('/api/auth/login', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'vishnu@example.com', password: 'Sup3rSecret!' },
+  })
+  assert.equal(fresh.status, 200)
+  const doomed = fresh.json.token
+
+  assert.equal((await call('/api/auth/me', { auth: doomed })).status, 200, 'valid before logout')
+  assert.equal((await call('/api/auth/logout', { method: 'POST', auth: doomed })).status, 200)
+  assert.equal((await call('/api/auth/me', { auth: doomed })).status, 401, 'rejected after logout')
 })

@@ -42,6 +42,7 @@ class Query {
   eq(col, val) { this.filters.push((r) => r[col] === val); return this }
   gte(col, val) { this.filters.push((r) => new Date(r[col]).getTime() >= new Date(val).getTime()); return this }
   order(col, { ascending = true } = {}) { this.orderBy = { col, ascending }; return this }
+  limit(n) { this.maxRows = n; return this }
 
   maybeSingle() { this.singleMode = 'maybe'; return this._run() }
   single() { this.singleMode = 'one'; return this._run() }
@@ -75,7 +76,8 @@ class Query {
       }
     }
 
-    const shaped = rows.map((r) => project(clone(r), this.cols))
+    let shaped = rows.map((r) => project(clone(r), this.cols))
+    if (this.maxRows != null) shaped = shaped.slice(0, this.maxRows)
 
     if (this.singleMode === 'one') {
       if (shaped.length !== 1) return { data: null, error: { code: 'PGRST116', message: 'expected exactly one row' } }

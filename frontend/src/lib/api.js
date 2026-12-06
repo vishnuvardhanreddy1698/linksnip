@@ -54,6 +54,15 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 
   const payload = await response.json().catch(() => null)
 
+  // An expired/invalid token must not leave the UI in a half-logged-in state:
+  // clear it and let AuthContext + the route guard send the user to /login.
+  if (response.status === 401 && auth) {
+    tokenStorage.clear()
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('linksnip:unauthorized'))
+    }
+  }
+
   if (!response.ok) {
     throw new ApiError(
       payload?.error || `Request failed with status ${response.status}`,

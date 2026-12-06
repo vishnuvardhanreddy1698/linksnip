@@ -20,6 +20,17 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  // Any 401 (expired token, revoked account) clears the session, and
+  // ProtectedRoute then redirects to /login.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setToken(null)
+      setUser(null)
+    }
+    window.addEventListener('linksnip:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('linksnip:unauthorized', onUnauthorized)
+  }, [])
+
   // Restore the session on refresh: a stored token is only trusted once
   // /api/auth/me confirms it still maps to a live account.
   useEffect(() => {

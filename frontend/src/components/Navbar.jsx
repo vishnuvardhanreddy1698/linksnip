@@ -45,6 +45,14 @@ export default function Navbar() {
   const { isAuthenticated, user, logout } = useAuth()
   const navigate = useNavigate()
 
+  const initials = (user?.name || '?')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 shadow-[0_1px_2px_rgba(16,24,40,.04)] backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -68,15 +76,20 @@ export default function Navbar() {
 
           {isAuthenticated ? (
             <>
-              <span className="hidden max-w-[10rem] truncate text-sm font-medium text-muted md:block">
-                {user?.name}
+              <span className="hidden items-center gap-2 md:flex">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                  {initials}
+                </span>
+                <span className="max-w-[10rem] truncate text-sm font-medium text-muted">
+                  {user?.name}
+                </span>
               </span>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
                   logout()
-                  navigate('/')
+                  navigate('/login')
                 }}
               >
                 Log out

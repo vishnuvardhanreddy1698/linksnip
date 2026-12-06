@@ -387,7 +387,7 @@ Base URL: `https://<your-api-host>` · all `/api` routes return JSON.
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `GET` | `/:code` | — | `302` to the original URL · `404` unknown · `410` inactive |
-| `GET` | `/api/health` | — | Liveness probe used by Render |
+| `GET` | `/api/health` | — | Liveness + database probe: `{ status, service, database, uptime }` |
 
 ### Examples
 

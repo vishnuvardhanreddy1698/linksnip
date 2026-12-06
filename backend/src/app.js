@@ -52,9 +52,24 @@ export function createApp(db) {
 
   app.use(express.json({ limit: '64kb' }))
 
-  app.get('/api/health', (req, res) =>
-    res.json({ status: 'ok', service: 'linksnip-api', uptime: Math.round(process.uptime()) })
-  )
+  // Liveness + database probe. Always 200 while the process is alive (so a
+  // transient DB blip cannot put Render into a restart loop); the `database`
+  // field tells you whether Postgres answered.
+  app.get('/api/health', async (req, res) => {
+    let database = 'disconnected'
+    try {
+      const { error } = await db.from('users').select('id').limit(1)
+      if (!error) database = 'connected'
+    } catch {
+      // stays 'disconnected'
+    }
+    res.json({
+      status: 'ok',
+      service: 'linksnip-api',
+      database,
+      uptime: Math.round(process.uptime()),
+    })
+  })
 
   app.use('/api/auth', authRoutes(db))
   app.use('/api/links', linkRoutes(db))

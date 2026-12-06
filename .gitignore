@@ -9,3 +9,4 @@ build/
 .vscode/
 coverage/
 dist-e2e/
+.vercel/

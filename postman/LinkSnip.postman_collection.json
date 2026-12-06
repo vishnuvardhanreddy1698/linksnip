@@ -2,7 +2,7 @@
   "info": {
     "name": "LinkSnip API",
     "_postman_id": "b7c1f2a4-0d3e-4f6a-9c8b-1a2b3c4d5e6f",
-    "description": "Full LinkSnip API surface: health, auth, password reset, links CRUD, stats, redirect, cleanup, negative cases and session end.\n\nRun folders in order: register issues the JWT that later requests reuse, and the create requests store the ids the rest depend on.\n\nSet baseUrl in the collection variables (or the environment) to your API origin:\n- local: http://localhost:5000\n- deployed: https://linksnip-ew29.onrender.com",
+    "description": "Full LinkSnip API surface: health, auth, password reset, links CRUD, stats, redirect, cleanup, negative cases and session end.\n\nRe-runnable: Register tolerates 409 when the test user already exists, Login refreshes the token and user id every run, and the custom alias is timestamped so it never collides.\n\nSet baseUrl in the collection variables (or the environment) to your API origin:\n- local: http://localhost:5000\n- deployed: https://linksnip-ew29.onrender.com",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -243,11 +243,14 @@
                   "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"returns a token\", () => pm.expect(body.token).to.be.a(\"string\").and.not.empty);",
-                  "pm.collectionVariables.set(\"token\", body.token);"
+                  "pm.test(\"no password hash\", () => pm.expect(body.user).to.not.have.property(\"password_hash\"));",
+                  "pm.collectionVariables.set(\"token\", body.token);",
+                  "pm.collectionVariables.set(\"userId\", body.user.id);"
                 ]
               }
             }
-          ]
+          ],
+          "description": "Refreshes the JWT and the user id on every run, so the collection works against a database that already has the test user."
         },
         {
           "name": "Current user",
@@ -699,7 +702,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"original_url\": \"https://example.com/docs\",\n  \"title\": \"Postman custom alias\",\n  \"short_code\": \"{{aliasCode}}\"\n}",
+              "raw": "{\n  \"original_url\": \"https://example.com/docs\",\n  \"title\": \"Postman custom alias\",\n  \"short_code\": \"{{aliasUnique}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -709,19 +712,29 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('aliasUnique', 'alias-' + Date.now());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
                   "const link = pm.response.json().link;",
-                  "pm.test(\"uses the requested alias\", () => pm.expect(link.short_code).to.eql(pm.collectionVariables.get(\"aliasCode\")));",
+                  "pm.test(\"uses the requested alias\", () => pm.expect(link.short_code).to.eql(pm.collectionVariables.get(\"aliasUnique\")));",
                   "pm.collectionVariables.set(\"linkId2\", link.id);",
                   "pm.collectionVariables.set(\"shortCode2\", link.short_code);"
                 ]
               }
             }
-          ]
+          ],
+          "description": "Uses a timestamped alias so repeated runs never collide with an alias created earlier."
         }
       ]
     },
@@ -1032,7 +1045,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"original_url\": \"https://example.com\",\n  \"short_code\": \"{{aliasCode}}\"\n}",
+              "raw": "{\n  \"original_url\": \"https://example.com\",\n  \"short_code\": \"{{aliasUnique}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1050,7 +1063,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "description": "Reuses the alias just created, which must come back 409."
         },
         {
           "name": "No token",

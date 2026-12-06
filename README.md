@@ -628,7 +628,7 @@ and no second platform to keep in sync.
 
 ```
 Browser
-  │  https://<your-service>.onrender.com
+  │  https://linksnip-ew29.onrender.com
   ├── GET /              → built React app (frontend/dist)
   ├── GET /dashboard     → same SPA (client-side routing, index.html never cached)
   ├── GET /:code         → 302 to the original URL
@@ -664,6 +664,10 @@ allow-list — so neither `BASE_URL` nor `CLIENT_URL` needs to be set by hand.
 3. Deploy. The first build installs both sides and compiles the SPA — about 3–5 minutes.
 4. Open `https://<your-service>.onrender.com/api/health` → `{"status":"ok"}`.
 
+   > **Auto-deploy:** a service created via the Render API does not get the GitHub webhook.
+   > Connect it once under **Settings → Build & Deploy → Auto-Deploy** so pushes deploy
+   > themselves; until then use **Manual Deploy → Deploy latest commit**.
+
 > **Free tier:** the service sleeps after ~15 minutes idle and takes 30–50 s to wake. Open the URL
 > once before a demo or a viva.
 
@@ -690,10 +694,12 @@ either URL changes. Not required for submission.
 
 ### Live URLs
 
+Verified live: `GET /3gfhby` returns `302` with `Location: https://example.com/`.
+
 | Resource | URL |
 |---|---|
-| App (Render) | _to be filled after Step 2_ |
-| API health | `https://<your-service>.onrender.com/api/health` |
+| App (Render) | <https://linksnip-ew29.onrender.com> |
+| API health | <https://linksnip-ew29.onrender.com/api/health> |
 | Repository | <https://github.com/vishnuvardhanreddy1698/linksnip> |
 
 ## 18. Future Enhancements

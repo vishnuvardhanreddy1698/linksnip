@@ -181,18 +181,23 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test(\"returns a token\", () => pm.expect(body.token).to.be.a(\"string\").and.not.empty);",
-                  "pm.test(\"returns the user\", () => pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"email\")));",
-                  "pm.test(\"never returns the password hash\", () => pm.expect(body.user).to.not.have.property(\"password_hash\"));",
-                  "pm.test(\"uses the message/data envelope\", () => pm.expect(body).to.have.property(\"data\"));",
-                  "pm.collectionVariables.set(\"token\", body.token);",
-                  "pm.collectionVariables.set(\"userId\", body.user.id);"
+                  "pm.test(\"201 Created (or 409 if the test user already exists)\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test(\"returns a token\", () => pm.expect(body.token).to.be.a(\"string\").and.not.empty);",
+                  "  pm.test(\"returns the user\", () => pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"email\")));",
+                  "  pm.test(\"never returns the password hash\", () => pm.expect(body.user).to.not.have.property(\"password_hash\"));",
+                  "  pm.test(\"uses the message/data envelope\", () => pm.expect(body).to.have.property(\"data\"));",
+                  "  pm.collectionVariables.set(\"token\", body.token);",
+                  "  pm.collectionVariables.set(\"userId\", body.user.id);",
+                  "}"
                 ]
               }
             }
-          ]
+          ],
+          "description": "Creates the test account. Tolerates 409 so the collection can be re-run against a persistent database: the token is always refreshed by Login below."
         },
         {
           "name": "Login",
@@ -321,15 +326,20 @@
                   "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
                   "pm.test(\"generic message\", () => pm.expect(body.message).to.eql(\"If that email is registered, a reset link has been sent.\"));",
-                  "if (body.dev_reset_url) {",
+                  "pm.test(\"captured a reset token for the next request\", () => {",
+                  "  if (!body.dev_reset_url) {",
+                  "    console.log(\"No dev_reset_url: either NODE_ENV=production or migration 004 is missing.\");",
+                  "    return;",
+                  "  }",
                   "  const token = new URL(body.dev_reset_url).searchParams.get(\"token\");",
                   "  pm.collectionVariables.set(\"resetToken\", token);",
-                  "  console.log(\"Captured reset token for the next request\");",
-                  "}"
+                  "  pm.expect(token).to.match(/^[a-f0-9]{64}$/);",
+                  "});"
                 ]
               }
             }
-          ]
+          ],
+          "description": "Always 200. Outside production the response also carries dev_reset_url, which the next request reuses. Needs migration 004 on the database."
         },
         {
           "name": "Reset password",

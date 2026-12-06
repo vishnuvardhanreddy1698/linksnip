@@ -11,7 +11,6 @@ export default function linkRoutes(db) {
 
   router.use(requireAuth)
 
-  // 20 new links per hour per user (keyed on the authenticated user, not the IP).
   const createLimiter = rateLimit({
     windowMs: 60 * 60_000,
     max: 20,

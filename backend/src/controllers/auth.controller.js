@@ -4,13 +4,9 @@ import { signToken, revokeToken } from '../middleware/auth.js'
 const SALT_ROUNDS = 12
 const PUBLIC_FIELDS = 'id, name, email, created_at'
 
-/**
- * Input validation lives in lib/schemas.js and runs as middleware, so every
- * handler below receives `req.validated` already trimmed and type-checked.
- */
 export function createAuthController(db) {
   return {
-    /** POST /api/auth/register */
+
     async register(req, res, next) {
       try {
         const { name, email, password } = req.validated
@@ -29,7 +25,7 @@ export function createAuthController(db) {
           .single()
 
         if (error) {
-          // 23505 = unique_violation (a race between the check above and the insert)
+
           if (error.code === '23505') {
             return res.status(409).json({ error: 'An account with this email already exists.' })
           }
@@ -42,7 +38,6 @@ export function createAuthController(db) {
       }
     },
 
-    /** POST /api/auth/login */
     async login(req, res, next) {
       try {
         const { email, password } = req.validated
@@ -55,7 +50,6 @@ export function createAuthController(db) {
 
         if (error) throw error
 
-        // One message for both failure modes — no account enumeration.
         const ok = user ? await bcrypt.compare(password, user.password_hash) : false
         if (!ok) return res.status(401).json({ error: 'Invalid email or password.' })
 
@@ -66,17 +60,11 @@ export function createAuthController(db) {
       }
     },
 
-    /**
-     * POST /api/auth/logout
-     * Records the token id in the denylist so the same JWT cannot be reused
-     * after the client drops it. The client also clears localStorage.
-     */
     async logout(req, res) {
       revokeToken(req.token)
       return res.status(200).json({ message: 'Logged out.' })
     },
 
-    /** GET /api/auth/me */
     async me(req, res, next) {
       try {
         const { data: user, error } = await db

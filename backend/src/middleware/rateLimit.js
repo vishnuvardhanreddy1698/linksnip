@@ -1,8 +1,3 @@
-/**
- * Minimal fixed-window rate limiter (in-memory).
- * Enough for a single-instance Capstone deployment; swap for Redis
- * or `express-rate-limit` + a shared store if you scale horizontally.
- */
 const buckets = new Map()
 
 export function rateLimit({
@@ -12,7 +7,7 @@ export function rateLimit({
   keyGenerator,
 } = {}) {
   return function limiter(req, res, next) {
-    // Per-IP by default; pass keyGenerator to scope by user instead.
+
     const key = keyGenerator ? keyGenerator(req) : `${req.ip}|${req.baseUrl}${req.path}`
     const now = Date.now()
     let bucket = buckets.get(key)

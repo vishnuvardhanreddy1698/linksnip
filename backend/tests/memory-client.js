@@ -1,10 +1,3 @@
-/**
- * In-memory stand-in for the subset of the supabase-js query builder that
- * LinkSnip uses. It exists so `npm test` can exercise the real Express
- * routes, controllers, JWT flow and redirect logic with zero network and
- * zero Supabase project. It is a test double, never used in production.
- */
-
 let seq = 0
 const newId = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`
 const clone = (row) => JSON.parse(JSON.stringify(row))

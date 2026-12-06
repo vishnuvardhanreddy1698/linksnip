@@ -4,8 +4,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_GENERATE_ATTEMPTS = 5
 
 function shortUrlFor(code) {
-  // BASE_URL wins; otherwise Render injects RENDER_EXTERNAL_URL, so a
-  // single-service deploy builds correct links with no manual config.
+
   const base = (
     process.env.BASE_URL ||
     process.env.RENDER_EXTERNAL_URL ||
@@ -20,7 +19,7 @@ function present(link) {
 
 export function createLinksController(db) {
   return {
-    /** GET /api/links */
+
     async list(req, res, next) {
       try {
         const { data, error } = await db
@@ -36,7 +35,6 @@ export function createLinksController(db) {
       }
     },
 
-    /** POST /api/links */
     async create(req, res, next) {
       try {
         const { original_url, title, short_code: customCode } = req.validated
@@ -83,7 +81,6 @@ export function createLinksController(db) {
       }
     },
 
-    /** GET /api/links/:id */
     async getOne(req, res, next) {
       try {
         const { data: link, error } = await db
@@ -102,7 +99,6 @@ export function createLinksController(db) {
       }
     },
 
-    /** PATCH /api/links/:id  — title and/or is_active */
     async update(req, res, next) {
       try {
         const patch = req.validated
@@ -127,7 +123,6 @@ export function createLinksController(db) {
       }
     },
 
-    /** DELETE /api/links/:id */
     async remove(req, res, next) {
       try {
         const { data: deleted, error } = await db
@@ -146,7 +141,6 @@ export function createLinksController(db) {
       }
     },
 
-    /** GET /api/links/:id/stats — total clicks + last 7 days grouped by day */
     async stats(req, res, next) {
       try {
         const { data: link, error } = await db
@@ -159,7 +153,6 @@ export function createLinksController(db) {
         if (error) throw error
         if (!link) return res.status(404).json({ error: 'Link not found.' })
 
-        // 7 buckets ending today (UTC), oldest first.
         const startOfToday = new Date()
         startOfToday.setUTCHours(0, 0, 0, 0)
         const since = new Date(startOfToday.getTime() - 6 * DAY_MS)

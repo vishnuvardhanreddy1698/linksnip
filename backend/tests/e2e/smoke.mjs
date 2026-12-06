@@ -1,19 +1,3 @@
-/**
- * Optional real-browser smoke test (12 checks): register -> create link ->
- * click the short URL -> stats panel -> dark mode -> pause -> delete -> mobile.
- *
- * It runs the real Express app against the in-memory Supabase double, serves
- * the built frontend, and drives it with Chromium. One process, no servers.
- *
- * Requires (dev-only, not shipped as a dependency):
- *   npm i -D puppeteer-core
- *   a Chromium/Chrome binary, e.g. CHROME_PATH=/usr/bin/chromium
- *
- * Run from the repo root:
- *   cd frontend && VITE_API_URL=http://localhost:5055/api VITE_BASE_URL=http://localhost:5055 \
- *     npx vite build --outDir dist-e2e --emptyOutDir
- *   node backend/tests/e2e/smoke.mjs
- */
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -72,13 +56,11 @@ try {
   page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`))
   page.on('console', (m) => { if (m.type() === 'error') logs.push(`console: ${m.text()}`) })
 
-  // ---------- Landing ----------
   await page.goto(`http://localhost:${WEB_PORT}/`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('h1')
   const h1 = await page.$eval('h1', (el) => el.textContent.trim())
   check('Landing hero headline', h1 === 'Shorten. Share. Track.', h1)
 
-  // ---------- Register ----------
   await page.goto(`http://localhost:${WEB_PORT}/register`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#name')
   await page.type('#name', 'E2E Tester')
@@ -90,7 +72,6 @@ try {
   check('Register → auto-login → /dashboard', true)
   check('JWT persisted to localStorage', Boolean(await page.evaluate(() => localStorage.getItem('linksnip_token'))))
 
-  // ---------- Create link ----------
   await page.waitForSelector('text/Create Link', { timeout: 5000 }).catch(() => {})
   await page.evaluate(() => {
     const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Create Link')
@@ -113,13 +94,11 @@ try {
   })
   check('Short URL rendered with custom code', shortUrl === `http://localhost:${API_PORT}/e2e-test`, String(shortUrl))
 
-  // ---------- Redirect ----------
   const clickPage = await browser.newPage()
   await clickPage.goto(shortUrl, { waitUntil: 'domcontentloaded' })
   check('GET /e2e-test redirects to the original URL', clickPage.url().endsWith('/?e2e=1'), clickPage.url())
   await clickPage.close()
 
-  // ---------- Stats ----------
   await page.goto(`http://localhost:${WEB_PORT}/dashboard`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => document.body.innerText.includes('E2E link'), { timeout: 15000 })
     await page.evaluate(() => {
@@ -136,14 +115,12 @@ try {
   check('7-day bar chart rendered', bars === 7, `${bars} bars`)
   await page.keyboard.press('Escape')
 
-  // ---------- Dark mode ----------
   const themeBefore = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   await page.click('[aria-label="Switch to dark mode"], [aria-label="Switch to light mode"]')
   const themeAfter = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   const stored = await page.evaluate(() => localStorage.getItem('linksnip_theme'))
   check('Dark mode toggle flips data-theme + persists', themeBefore !== themeAfter && stored === themeAfter, `${themeBefore} → ${themeAfter}`)
 
-  // ---------- Toggle inactive ----------
   await page.evaluate(() => document.querySelector('[role=switch]')?.click())
   await page.waitForFunction(() => document.body.innerText.includes('Inactive'), { timeout: 10000 })
   const inactiveResp = await fetch(`http://localhost:${API_PORT}/e2e-test`, { redirect: 'manual' })
@@ -151,7 +128,6 @@ try {
   await page.evaluate(() => document.querySelector('[role=switch]')?.click())
   await page.waitForFunction(() => !document.body.innerText.includes('Inactive'), { timeout: 10000 })
 
-  // ---------- Delete ----------
   await page.evaluate(() => {
     const btn = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Delete'))
     btn?.click()
@@ -164,7 +140,6 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('No links yet'), { timeout: 15000 })
   check('Delete removes the link and shows the empty state', true)
 
-  // ---------- Mobile layout ----------
   await page.setViewport({ width: 390, height: 844 })
   await page.goto(`http://localhost:${WEB_PORT}/dashboard`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('h1')

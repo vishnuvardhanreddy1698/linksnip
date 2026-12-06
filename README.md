@@ -169,6 +169,12 @@ account — a stale token logs the user out instead of showing a broken dashboar
 token, converts non-2xx responses into an `ApiError` carrying `status` and per-field `errors`, and
 turns a network failure into a readable message instead of an unhandled rejection.
 
+**Design system.** One set of tokens drives both themes: `--color-bg`, `--color-surface`,
+`--color-surface-2`, `--color-border`, `--color-text`, `--color-text-muted` and the primary ramp
+(`#6C47FF` / `#5235CC` / `#EEE9FF`), plus radius (`6/10/16px`), shadow and spacing scales. They are
+declared as RGB channel triplets so Tailwind can still apply `/opacity` modifiers, and the whole
+palette flips on `[data-theme="dark"]` with no duplicated `dark:` classes.
+
 **Theme.** Colours are CSS variables (`--bg`, `--surface`, `--text`, `--muted`, `--border`) declared
 as RGB channel triplets so Tailwind can still apply `/opacity` modifiers. `ThemeContext` flips
 `data-theme` on `<html>`; an inline script in `index.html` applies the stored theme **before first
@@ -671,6 +677,10 @@ Vite inlines `VITE_*` values at **build** time — rebuild after changing them o
 | Mobile (390 px) | Login |
 |---|---|
 | ![Mobile](docs/screenshots/05-mobile.png) | ![Login](docs/screenshots/06-login.png) |
+
+| 404 page |
+|---|
+| ![404](docs/screenshots/07-404.png) |
 
 > Captured from the running app with a headless browser. Replace them with screenshots of your own
 > deployment if you like — the layout is identical.

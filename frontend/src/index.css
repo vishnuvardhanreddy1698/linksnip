@@ -2,95 +2,147 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------- Design tokens ---------- */
 :root {
   color-scheme: light;
-  /* Channel triplets so Tailwind can apply /opacity modifiers. */
-  --bg: 249 250 251;
-  --surface: 255 255 255;
-  --text: 17 24 39;
-  --muted: 107 114 128;
-  --border: 229 231 235;
-  --shadow-color: 16 24 40;
+  --color-bg: 248 249 250;
+  --color-surface: 255 255 255;
+  --color-surface-2: 241 243 245;
+  --color-border: 233 236 239;
+  --color-text: 26 26 46;
+  --color-text-muted: 108 117 125;
+  --color-primary: 108 71 255;
+  --color-primary-dark: 82 53 204;
+  --color-primary-light: 238 233 255;
+  --color-success: 16 185 129;
+  --color-success-ink: 4 120 87;
+  --color-danger: 239 68 68;
+  --color-warning: 245 158 11;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.14);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: 11 17 32;
-  --surface: 17 24 39;
-  --text: 249 250 251;
-  --muted: 156 163 175;
-  --border: 31 41 55;
+  --color-bg: 13 13 18;
+  --color-surface: 22 22 30;
+  --color-surface-2: 30 30 42;
+  --color-border: 42 42 56;
+  --color-text: 240 240 245;
+  --color-text-muted: 139 139 168;
+  --color-success-ink: 52 211 153;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55);
 }
 
 @layer base {
   html {
-    -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     @apply bg-bg font-sans text-ink antialiased;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   ::selection {
-    @apply bg-primary/20;
+    background: rgb(var(--color-primary-light));
+    color: rgb(var(--color-text));
+  }
+
+  [data-theme='dark'] ::selection {
+    background: rgb(var(--color-primary) / 0.35);
+    color: #fff;
   }
 
   :focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid rgb(var(--color-primary));
     outline-offset: 2px;
   }
 
-  /* Slim scrollbars for the stats drawer */
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 9999px; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--color-border)) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--color-border));
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-xl px-4 py-2.5
-           text-sm font-semibold transition-all duration-150 disabled:cursor-not-allowed
-           disabled:opacity-60 active:scale-[.98];
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium
+           transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[.99];
   }
 
   .btn-primary {
     @apply btn bg-primary text-white shadow-sm hover:bg-primary-hover;
   }
 
-  .btn-secondary {
-    @apply btn border border-line bg-surface text-ink hover:bg-bg;
+  .btn-ghost {
+    @apply btn text-muted hover:bg-surface2 hover:text-ink;
   }
 
-  .btn-ghost {
-    @apply btn text-muted hover:bg-bg hover:text-ink;
+  .btn-outline {
+    @apply btn border border-line bg-surface text-ink hover:bg-surface2;
   }
 
   .btn-danger {
     @apply btn bg-danger text-white hover:brightness-95;
   }
 
+  .btn-lg {
+    @apply h-11 px-5 text-[15px];
+  }
+
   .input {
-    @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink
-           placeholder:text-muted/70 transition-colors
+    @apply h-11 w-full rounded-md border border-line bg-surface px-3.5 text-sm text-ink
+           placeholder:text-muted/70 transition-all duration-150
            focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25;
   }
 
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted;
+    @apply mb-1.5 block text-[13px] font-medium text-ink;
   }
 
   .card {
-    @apply rounded-2xl border border-line bg-surface shadow-card;
+    @apply rounded-md border border-line bg-surface shadow-sm;
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+
+  .icon-btn {
+    @apply grid h-9 w-9 place-items-center rounded-md text-muted
+           transition-colors duration-150 hover:bg-surface2 hover:text-ink;
   }
 
   .skeleton {
-    @apply animate-pulse rounded-lg bg-line/70;
+    @apply animate-pulse rounded bg-surface2;
   }
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgb(var(--color-border)) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 40%, transparent 100%);
 }

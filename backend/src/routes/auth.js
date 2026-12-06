@@ -9,8 +9,6 @@ export default function authRoutes(db) {
   const router = Router()
   const controller = createAuthController(db)
 
-  // Separate budgets: registering is cheaper to abuse than logging in, so it
-  // gets the tighter allowance.
   const registerLimiter = rateLimit({
     windowMs: 60_000,
     max: 5,

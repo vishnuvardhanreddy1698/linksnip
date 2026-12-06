@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 const ToastContext = createContext(null)
 
-const STYLES = {
-  success: { bar: 'bg-success', icon: '✓' },
-  error: { bar: 'bg-danger', icon: '!' },
-  info: { bar: 'bg-primary', icon: 'i' },
+const TYPES = {
+  success: { border: 'border-l-success', icon: 'M20 6L9 17l-5-5', tone: 'text-success' },
+  error: { border: 'border-l-danger', icon: 'M18 6L6 18M6 6l12 12', tone: 'text-danger' },
+  info: { border: 'border-l-primary', icon: 'M12 8h.01M11 12h1v4h1', tone: 'text-primary' },
 }
 
 export function ToastProvider({ children }) {
@@ -13,14 +13,17 @@ export function ToastProvider({ children }) {
   const nextId = useRef(1)
 
   const dismiss = useCallback((id) => {
-    setToasts((current) => current.filter((t) => t.id !== id))
+    setToasts((current) => current.filter((toast) => toast.id !== id))
   }, [])
 
-  const push = useCallback((message, type = 'info') => {
-    const id = nextId.current++
-    setToasts((current) => [...current, { id, message, type }])
-    setTimeout(() => dismiss(id), 3000)
-  }, [dismiss])
+  const push = useCallback(
+    (message, type = 'info') => {
+      const id = nextId.current++
+      setToasts((current) => [...current, { id, message, type }])
+      setTimeout(() => dismiss(id), 4000)
+    },
+    [dismiss]
+  )
 
   const value = useMemo(() => ({ push, dismiss }), [push, dismiss])
 
@@ -33,24 +36,21 @@ export function ToastProvider({ children }) {
         aria-atomic="true"
       >
         {toasts.map((toast) => {
-          const style = STYLES[toast.type] ?? STYLES.info
+          const style = TYPES[toast.type] ?? TYPES.info
           return (
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto flex w-full max-w-sm animate-toast-in items-center gap-3 overflow-hidden rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink shadow-lift"
+              className={`pointer-events-auto flex w-full max-w-[320px] animate-toast-in items-center gap-3 rounded-md border border-line border-l-4 bg-surface px-4 py-3 text-sm font-medium text-ink shadow-md ${style.border}`}
             >
-              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${style.bar}`}>
-                {style.icon}
-              </span>
-              <span className="flex-1">{toast.message}</span>
-              <button
-                type="button"
-                onClick={() => dismiss(toast.id)}
-                className="text-muted transition-colors hover:text-ink"
-                aria-label="Dismiss notification"
-              >
-                ✕
+              <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 ${style.tone}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={style.icon} />
+              </svg>
+              <span className="flex-1 leading-snug">{toast.message}</span>
+              <button type="button" onClick={() => dismiss(toast.id)} aria-label="Dismiss notification" className="text-muted transition-colors hover:text-ink">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
               </button>
             </div>
           )

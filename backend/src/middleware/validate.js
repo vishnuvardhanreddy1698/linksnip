@@ -1,7 +1,3 @@
-/**
- * Runs a Zod schema over req.body. On failure returns 422 with one message per
- * field, which is what the frontend renders inline.
- */
 export function validate(schema) {
   return function validator(req, res, next) {
     const result = schema.safeParse(req.body ?? {})

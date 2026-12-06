@@ -1,4 +1,4 @@
-import './config/env.js' // must stay first: loads .env before anything reads process.env
+import './config/env.js'
 import { createApp } from './app.js'
 import { supabase } from './db/supabase.js'
 
@@ -25,7 +25,7 @@ process.on('unhandledRejection', (reason) => {
 
 process.on('uncaughtException', (error) => {
   console.error('[linksnip] uncaught exception:', error)
-  // The process state is unknown after an uncaught throw; let Render restart it.
+
   server.close(() => process.exit(1))
   setTimeout(() => process.exit(1), 5000).unref()
 })

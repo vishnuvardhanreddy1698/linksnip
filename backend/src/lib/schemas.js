@@ -8,11 +8,6 @@ import {
   RESERVED_CODES,
 } from './validation.js'
 
-/**
- * One place for every mutation schema. Routes run these through
- * middleware/validate.js, which turns failures into 422 + field-level errors.
- */
-
 export const registerSchema = z.object({
   name: z
     .string({ message: 'Name is required.' })

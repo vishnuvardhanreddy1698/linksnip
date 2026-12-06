@@ -1,6 +1,3 @@
-// Dev: Vite on :5173 talks to the API on :5000.
-// Production: the API serves this bundle, so everything is same-origin and
-// no VITE_* variable is needed at all.
 const ORIGIN = typeof window !== 'undefined' ? window.location.origin : ''
 
 const API_URL = (
@@ -18,10 +15,10 @@ export const tokenStorage = {
     try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
   },
   set(token) {
-    try { localStorage.setItem(TOKEN_KEY, token) } catch { /* private mode */ }
+    try { localStorage.setItem(TOKEN_KEY, token) } catch {   }
   },
   clear() {
-    try { localStorage.removeItem(TOKEN_KEY) } catch { /* private mode */ }
+    try { localStorage.removeItem(TOKEN_KEY) } catch {   }
   },
 }
 
@@ -54,8 +51,6 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 
   const payload = await response.json().catch(() => null)
 
-  // An expired/invalid token must not leave the UI in a half-logged-in state:
-  // clear it and let AuthContext + the route guard send the user to /login.
   if (response.status === 401 && auth) {
     tokenStorage.clear()
     if (typeof window !== 'undefined') {
@@ -86,5 +81,4 @@ export const api = {
   stats: (id) => request(`/links/${id}/stats`),
 }
 
-/** Short URL for a link — prefers the server's value, falls back to local config. */
 export const shortUrlFor = (link) => link?.short_url || `${BASE_URL}/${link?.short_code ?? ''}`

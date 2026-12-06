@@ -4,9 +4,6 @@ import { api, tokenStorage } from '../lib/api.js'
 const AuthContext = createContext(null)
 const USER_CACHE_KEY = 'linksnip_user'
 
-// A cached profile lets a refresh survive a temporary network failure without
-// logging the user out. It is display-only: every request still carries the
-// token, and the server remains the only authority.
 const readCachedUser = () => {
   try {
     const raw = localStorage.getItem(USER_CACHE_KEY)
@@ -19,7 +16,7 @@ const writeCachedUser = (value) => {
   try {
     if (value) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(value))
     else localStorage.removeItem(USER_CACHE_KEY)
-  } catch { /* private mode */ }
+  } catch {   }
 }
 
 export function AuthProvider({ children }) {
@@ -41,8 +38,6 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
-  // Any 401 (expired token, revoked account) clears the session, and
-  // ProtectedRoute then redirects to /login.
   useEffect(() => {
     const onUnauthorized = () => {
       setToken(null)
@@ -52,8 +47,6 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('linksnip:unauthorized', onUnauthorized)
   }, [])
 
-  // Restore the session on refresh: a stored token is only trusted once
-  // /api/auth/me confirms it still maps to a live account.
   useEffect(() => {
     let cancelled = false
     async function restore() {
@@ -69,8 +62,7 @@ export function AuthProvider({ children }) {
         }
       } catch (error) {
         if (cancelled) return
-        // status 0 = the request never reached the server. Keep the token and
-        // restore the cached profile rather than forcing a re-login.
+
         if (error?.status === 0) {
           const cached = readCachedUser()
           if (cached) setUser(cached)

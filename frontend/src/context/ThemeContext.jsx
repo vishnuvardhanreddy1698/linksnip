@@ -7,7 +7,7 @@ function readInitialTheme() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored === 'light' || stored === 'dark') return stored
-  } catch { /* ignore */ }
+  } catch {   }
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
@@ -18,7 +18,7 @@ export function ThemeProvider({ children }) {
     const root = document.documentElement
     root.setAttribute('data-theme', theme)
     root.classList.toggle('dark', theme === 'dark')
-    try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* ignore */ }
+    try { localStorage.setItem(STORAGE_KEY, theme) } catch {   }
   }, [theme])
 
   const toggle = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), [])

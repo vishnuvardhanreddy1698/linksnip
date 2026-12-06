@@ -15,7 +15,6 @@ const TITLES = {
   '/dashboard': 'My links · LinkSnip',
 }
 
-/** Keeps the browser tab honest as the user moves between routes. */
 function RouteTitle() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -38,7 +37,6 @@ function Loader() {
   )
 }
 
-/** Blocks /dashboard for guests until the stored session has been verified. */
 function ProtectedRoute({ children }) {
   const { isAuthenticated, booting } = useAuth()
   const location = useLocation()
@@ -48,7 +46,6 @@ function ProtectedRoute({ children }) {
   return children
 }
 
-/** Keeps logged-in users out of /login and /register. */
 function GuestRoute({ children }) {
   const { isAuthenticated, booting } = useAuth()
   if (booting) return <Loader />

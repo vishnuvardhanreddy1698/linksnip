@@ -30,7 +30,7 @@ async function call(path, { method = 'GET', body, auth } = {}) {
   })
   const text = await res.text()
   let json = null
-  try { json = JSON.parse(text) } catch { /* html page */ }
+  try { json = JSON.parse(text) } catch {   }
   return { status: res.status, headers: res.headers, json, text }
 }
 

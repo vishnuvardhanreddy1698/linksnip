@@ -3,14 +3,6 @@ import { createHash } from 'node:crypto'
 import { notFoundPage, inactivePage, serverErrorPage } from '../views/pages.js'
 import { rateLimit } from '../middleware/rateLimit.js'
 
-/**
- * Public redirect: GET /:code
- *  1. look the code up
- *  2. atomically bump links.clicks
- *  3. insert a row into clicks (referrer + user agent)
- *  4. 302 to the original URL
- * Unknown code -> 404 page. Inactive link -> 410 page.
- */
 export default function createRedirectRouter(db) {
   const router = Router()
 
@@ -23,7 +15,6 @@ export default function createRedirectRouter(db) {
   router.get('/:code', redirectLimiter, async (req, res) => {
     const { code } = req.params
 
-    // Never treat our own API paths as short codes.
     if (code.toLowerCase() === 'api' || code === 'favicon.ico' || code === 'robots.txt') {
       return res.status(404).send(notFoundPage())
     }
@@ -39,11 +30,9 @@ export default function createRedirectRouter(db) {
       if (!link) return res.status(404).send(notFoundPage())
       if (!link.is_active) return res.status(410).send(inactivePage())
 
-      // Tracking is awaited so the dashboard is correct the instant the
-      // redirect lands, but a tracking failure must never block the user.
       const referrer = (req.get('referer') || '').slice(0, 500) || null
       const user_agent = (req.get('user-agent') || '').slice(0, 500) || null
-      // Salted hash: enough to deduplicate abuse, useless as an identifier.
+
       const ip_hash = createHash('sha256')
         .update(`${process.env.IP_HASH_SALT || process.env.JWT_SECRET || 'linksnip'}|${req.ip}`)
         .digest('hex')
@@ -55,7 +44,6 @@ export default function createRedirectRouter(db) {
         console.error('[redirect] click tracking failed:', trackingError?.message ?? trackingError)
       }
 
-      // 302 (not 301) so browsers don't cache the hop and every click is counted.
       return res.redirect(302, link.original_url)
     } catch (err) {
       console.error('[redirect] lookup failed:', err?.message ?? err)

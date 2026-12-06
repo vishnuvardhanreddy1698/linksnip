@@ -4,12 +4,6 @@ import { randomUUID } from 'node:crypto'
 const TOKEN_TTL = '7d'
 const ALGORITHM = 'HS256'
 
-/**
- * Revoked token ids (jti -> expiry in ms). A stateless JWT cannot be
- * un-signed, so logout records the jti here and requireAuth rejects it.
- * In-memory is enough for a single instance; swap for Redis or a
- * `revoked_tokens` table if you ever run more than one.
- */
 const revoked = new Map()
 
 function pruneRevoked() {
@@ -37,7 +31,6 @@ export function revokeToken(token) {
   }
 }
 
-/** Rejects the request unless a valid, unrevoked `Authorization: Bearer <jwt>` is present. */
 export function requireAuth(req, res, next) {
   const header = req.headers.authorization || ''
   const [scheme, token] = header.split(' ')

@@ -97,8 +97,13 @@ export default function LinkCard({ link, onToggle, onDelete, onStats, onCopied }
             {link.original_url}
           </p>
         )}
-        <p className="mt-1 text-[11px] font-medium text-muted/80 md:hidden">
-          {new Date(link.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+        <p className="mt-1 text-[11px] font-medium text-muted/80">
+          Created{' '}
+          {new Date(link.created_at).toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          })}
         </p>
       </div>
 

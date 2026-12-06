@@ -3,9 +3,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
 import authRoutes from './routes/auth.js'
 import linkRoutes from './routes/links.js'
 import createRedirectRouter from './routes/redirect.js'
+import { rateLimit } from './middleware/rateLimit.js'
+import { notFoundPage } from './views/pages.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // Built SPA. Present on a single-service deploy (Render) and in local
@@ -24,6 +27,47 @@ export function createApp(db) {
 
   app.set('trust proxy', 1) // Render sits behind a proxy: needed for correct req.ip
   app.disable('x-powered-by')
+
+  // Security headers. The CSP is explicit rather than default because the SPA
+  // loads Google Fonts and ships one inline theme script; upgrade-insecure-
+  // requests is off so plain http://localhost works in development.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'self'"],
+          upgradeInsecureRequests: null,
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    })
+  )
+
+  // One response envelope for every JSON route: { message, data } on success,
+  // { message, error } on failure. The legacy top-level keys are kept so older
+  // clients (and the tests) keep working unchanged.
+  app.use((req, res, next) => {
+    const json = res.json.bind(res)
+    res.json = (body) => {
+      if (body && typeof body === 'object' && !Array.isArray(body) && !('message' in body)) {
+        const isError = typeof body.error === 'string'
+        return json(
+          isError
+            ? { message: body.error, ...body }
+            : { message: body.message ?? 'OK', data: body, ...body }
+        )
+      }
+      return json(body)
+    }
+    next()
+  })
 
   const allowedOrigins = new Set(
     [
@@ -50,12 +94,14 @@ export function createApp(db) {
     })
   )
 
-  app.use(express.json({ limit: '64kb' }))
+  app.use(express.json({ limit: '10kb' }))
 
   // Liveness + database probe. Always 200 while the process is alive (so a
   // transient DB blip cannot put Render into a restart loop); the `database`
   // field tells you whether Postgres answered.
-  app.get('/api/health', async (req, res) => {
+  const healthLimiter = rateLimit({ windowMs: 60_000, max: 30 })
+
+  app.get('/api/health', healthLimiter, async (req, res) => {
     let database = 'disconnected'
     try {
       const { error } = await db.from('users').select('id').limit(1)
@@ -100,8 +146,21 @@ export function createApp(db) {
     )
   }
 
-  // Public short-link redirect lives at the root.
+  // Public short-link redirect lives at the root. Single-segment paths are
+  // always treated as short codes.
   app.use('/', createRedirectRouter(db))
+
+  // Anything left over is either a client-side route (/a/b/c) or, when no
+  // build is present, an unknown path. Serve the SPA shell so the React
+  // router can render its own 404 page, or the styled server 404 page.
+  const indexHtml = path.join(CLIENT_DIST, 'index.html')
+  if (fs.existsSync(indexHtml)) {
+    app.get('*', (req, res) =>
+      res.sendFile(indexHtml, { headers: { 'Cache-Control': 'no-cache' } })
+    )
+  } else {
+    app.use((req, res) => res.status(404).send(notFoundPage()))
+  }
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

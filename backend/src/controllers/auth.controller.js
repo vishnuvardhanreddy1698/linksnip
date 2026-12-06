@@ -75,6 +75,17 @@ export function createAuthController(db) {
       }
     },
 
+    /**
+     * POST /api/auth/logout
+     * Tokens are stateless, so the server has nothing to revoke: this is a
+     * deliberate no-op that the client pairs with clearing localStorage.
+     * It exists so the API surface matches the documented contract and so a
+     * future token denylist has an obvious home.
+     */
+    async logout(req, res) {
+      return res.status(200).json({ message: 'Logged out.' })
+    },
+
     /** GET /api/auth/me */
     async me(req, res, next) {
       try {

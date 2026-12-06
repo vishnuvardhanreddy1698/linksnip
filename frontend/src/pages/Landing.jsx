@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
 const FEATURES = [
@@ -26,6 +26,9 @@ export default function Landing() {
   const [url, setUrl] = useState('')
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
+
+  // Signed-in visitors have nothing to do on a marketing page.
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />
 
   const handleShorten = (event) => {
     event.preventDefault()

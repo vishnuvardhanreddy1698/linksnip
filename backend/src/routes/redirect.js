@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { notFoundPage, inactivePage, serverErrorPage } from '../views/pages.js'
+import { rateLimit } from '../middleware/rateLimit.js'
 
 /**
  * Public redirect: GET /:code
@@ -12,7 +13,13 @@ import { notFoundPage, inactivePage, serverErrorPage } from '../views/pages.js'
 export default function createRedirectRouter(db) {
   const router = Router()
 
-  router.get('/:code', async (req, res) => {
+  const redirectLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 100,
+    message: 'Too many redirects from this IP. Try again in a minute.',
+  })
+
+  router.get('/:code', redirectLimiter, async (req, res) => {
     const { code } = req.params
 
     // Never treat our own API paths as short codes.

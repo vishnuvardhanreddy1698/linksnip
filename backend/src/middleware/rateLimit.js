@@ -5,9 +5,15 @@
  */
 const buckets = new Map()
 
-export function rateLimit({ windowMs = 60_000, max = 30, message = 'Too many requests, slow down.' } = {}) {
+export function rateLimit({
+  windowMs = 60_000,
+  max = 30,
+  message = 'Too many requests, slow down.',
+  keyGenerator,
+} = {}) {
   return function limiter(req, res, next) {
-    const key = `${req.ip}|${req.baseUrl}${req.path}`
+    // Per-IP by default; pass keyGenerator to scope by user instead.
+    const key = keyGenerator ? keyGenerator(req) : `${req.ip}|${req.baseUrl}${req.path}`
     const now = Date.now()
     let bucket = buckets.get(key)
 

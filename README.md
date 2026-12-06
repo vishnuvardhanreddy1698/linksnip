@@ -370,6 +370,7 @@ Base URL: `https://<your-api-host>` · all `/api` routes return JSON.
 | `POST` | `/api/auth/register` | — | Create a user, return `{ token, user }` |
 | `POST` | `/api/auth/login` | — | Verify credentials, return `{ token, user }` |
 | `GET` | `/api/auth/me` | Bearer | Current user |
+| `POST` | `/api/auth/logout` | Bearer | Acknowledge logout (tokens are stateless; the client clears it) |
 
 ### Links
 
@@ -414,6 +415,33 @@ curl -i https://your-api.onrender.com/launch
 curl https://your-api.onrender.com/api/links/$ID/stats -H "Authorization: Bearer $TOKEN"
 # → {"totalClicks":1,"last7Days":1,"days":[{"date":"2026-12-05","label":"Sat","clicks":1}, ...]}
 ```
+
+### Response format
+
+Every JSON response uses one envelope, with the legacy top-level keys kept for
+backward compatibility:
+
+```jsonc
+// success
+{ "message": "OK", "data": { "links": [ ... ] }, "links": [ ... ] }
+// failure
+{ "message": "Validation failed", "error": "Validation failed", "errors": { "email": "Enter a valid email address." } }
+```
+
+### Rate limits
+
+| Scope | Limit |
+|---|---|
+| `/api/auth/register`, `/api/auth/login` | 10 requests / minute / IP |
+| `POST /api/links` | 20 per hour per user |
+| `GET /:code` (redirects) | 100 / minute / IP |
+| `GET /api/health` | 30 / minute / IP |
+
+### Ownership
+
+A link that belongs to another user returns **404**, not 403. The API never
+confirms that an ID exists to someone who cannot see it, which is the safer of
+the two answers.
 
 ### Status codes
 

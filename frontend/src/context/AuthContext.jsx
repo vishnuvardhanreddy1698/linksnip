@@ -2,6 +2,25 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, tokenStorage } from '../lib/api.js'
 
 const AuthContext = createContext(null)
+const USER_CACHE_KEY = 'linksnip_user'
+
+// A cached profile lets a refresh survive a temporary network failure without
+// logging the user out. It is display-only: every request still carries the
+// token, and the server remains the only authority.
+const readCachedUser = () => {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+const writeCachedUser = (value) => {
+  try {
+    if (value) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(value))
+    else localStorage.removeItem(USER_CACHE_KEY)
+  } catch { /* private mode */ }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -10,12 +29,14 @@ export function AuthProvider({ children }) {
 
   const applySession = useCallback(({ token: nextToken, user: nextUser }) => {
     tokenStorage.set(nextToken)
+    writeCachedUser(nextUser)
     setToken(nextToken)
     setUser(nextUser)
   }, [])
 
   const logout = useCallback(() => {
     tokenStorage.clear()
+    writeCachedUser(null)
     setToken(null)
     setUser(null)
   }, [])
@@ -42,9 +63,20 @@ export function AuthProvider({ children }) {
       }
       try {
         const { user: me } = await api.me()
-        if (!cancelled) setUser(me)
-      } catch {
-        if (!cancelled) logout()
+        if (!cancelled) {
+          writeCachedUser(me)
+          setUser(me)
+        }
+      } catch (error) {
+        if (cancelled) return
+        // status 0 = the request never reached the server. Keep the token and
+        // restore the cached profile rather than forcing a re-login.
+        if (error?.status === 0) {
+          const cached = readCachedUser()
+          if (cached) setUser(cached)
+        } else {
+          logout()
+        }
       } finally {
         if (!cancelled) setBooting(false)
       }

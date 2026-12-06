@@ -261,3 +261,85 @@ test('POST /api/auth/logout revokes the token', async () => {
   assert.equal((await call('/api/auth/logout', { method: 'POST', auth: doomed })).status, 200)
   assert.equal((await call('/api/auth/me', { auth: doomed })).status, 401, 'rejected after logout')
 })
+
+test('POST /api/auth/forgot-password never reveals whether an email exists', async () => {
+  const unknown = await call('/api/auth/forgot-password', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'nobody@example.com' },
+  })
+  assert.equal(unknown.status, 200)
+  assert.equal(unknown.json.message, 'If that email is registered, a reset link has been sent.')
+  assert.equal(unknown.json.dev_reset_url, undefined, 'no token leaked for an unknown email')
+})
+
+test('POST /api/auth/forgot-password issues a single-use reset token', async () => {
+  const res = await call('/api/auth/forgot-password', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'vishnu@example.com' },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.message, 'If that email is registered, a reset link has been sent.')
+  assert.ok(res.json.dev_reset_url, 'non-production returns the link for testing')
+
+  const token = new URL(res.json.dev_reset_url).searchParams.get('token')
+  assert.match(token, /^[a-f0-9]{64}$/)
+
+  const weak = await call('/api/auth/reset-password', {
+    method: 'POST',
+    auth: null,
+    body: { token, password: 'short' },
+  })
+  assert.equal(weak.status, 422, 'password length is enforced')
+
+  const reset = await call('/api/auth/reset-password', {
+    method: 'POST',
+    auth: null,
+    body: { token, password: 'Br4ndNewPass!' },
+  })
+  assert.equal(reset.status, 200)
+  assert.equal(reset.json.message, 'Password updated successfully.')
+
+  const reuse = await call('/api/auth/reset-password', {
+    method: 'POST',
+    auth: null,
+    body: { token, password: 'AnotherPass123!' },
+  })
+  assert.equal(reuse.status, 400, 'token cannot be used twice')
+
+  const oldPassword = await call('/api/auth/login', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'vishnu@example.com', password: 'Sup3rSecret!' },
+  })
+  assert.equal(oldPassword.status, 401, 'the old password stops working')
+
+  const newPassword = await call('/api/auth/login', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'vishnu@example.com', password: 'Br4ndNewPass!' },
+  })
+  assert.equal(newPassword.status, 200, 'the new password works')
+  assert.ok(newPassword.json.token)
+})
+
+test('POST /api/auth/reset-password rejects a bad token', async () => {
+  const res = await call('/api/auth/reset-password', {
+    method: 'POST',
+    auth: null,
+    body: { token: 'f'.repeat(64), password: 'WhateverPass123!' },
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.error, 'Reset link is invalid or has expired.')
+})
+
+test('POST /api/auth/forgot-password validates the email', async () => {
+  const res = await call('/api/auth/forgot-password', {
+    method: 'POST',
+    auth: null,
+    body: { email: 'not-an-email' },
+  })
+  assert.equal(res.status, 422)
+  assert.ok(res.json.errors.email)
+})

@@ -100,6 +100,7 @@ LinkSnip addresses each of these directly.
 - ✅ Stats panel: total clicks, 7-day bar chart, original URL, short URL, created date, status
 - ✅ Toggle a link active/inactive — inactive links return `410 Gone`
 - ✅ Edit a link's title inline
+- ✅ Forgot-password flow with single-use, hashed reset tokens
 - ✅ Delete a link with a confirmation dialog
 - ✅ Branded 404 pages (client route + unknown short code)
 - ✅ Public redirect endpoint at the domain root (`GET /:code`) with styled 404/410 pages
@@ -288,8 +289,9 @@ write another user's rows.
 ## 10. Database Schema
 
 Migrations: [`001_init.sql`](supabase/migrations/001_init.sql) (schema, indexes, function, RLS),
-[`002_grants.sql`](supabase/migrations/002_grants.sql) (role grants) and
-[`003_ip_hash.sql`](supabase/migrations/003_ip_hash.sql) (hashed click IP).
+[`002_grants.sql`](supabase/migrations/002_grants.sql) (role grants),
+[`003_ip_hash.sql`](supabase/migrations/003_ip_hash.sql) (hashed click IP) and
+[`004_password_resets.sql`](supabase/migrations/004_password_resets.sql) (reset tokens).
 
 ### `users`
 
@@ -329,10 +331,22 @@ Index: `(user_id, created_at DESC)` — the dashboard query.
 
 Index: `(link_id, clicked_at DESC)` — the stats query.
 
+### `password_resets`
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | `uuid` | PK, `default gen_random_uuid()` |
+| `user_id` | `uuid` | NOT NULL, FK → `users(id)` ON DELETE CASCADE |
+| `token_hash` | `text` | NOT NULL, UNIQUE — SHA-256 of the emailed token |
+| `expires_at` | `timestamptz` | NOT NULL (1 hour) |
+| `used_at` | `timestamptz` | nullable — set when redeemed, so a link works once |
+| `created_at` | `timestamptz` | NOT NULL, `default now()` |
+
 ### Relationship
 
 ```
 users 1 ──── n links 1 ──── n clicks
+users 1 ──── n password_resets
 ```
 
 ### Row Level Security
@@ -382,6 +396,14 @@ request ──► Authorization: Bearer <jwt> ──► requireAuth ──► re
   email exists or the password is wrong.
 - **Client storage:** the token lives in `localStorage` and is re-verified against `/api/auth/me`
   on every page load.
+- **Password reset:** `POST /api/auth/forgot-password` stores a SHA-256 of a 32-byte random token
+  with a one-hour expiry and always answers with the same `200` message, so the endpoint cannot be
+  used to discover which emails are registered. `POST /api/auth/reset-password` redeems the token
+  once (it is marked used), bcrypt-hashes the new password and writes it to `users`.
+  The email itself is handed to Supabase Auth's `resetPasswordForEmail`; because LinkSnip's own
+  users live in `public.users` (bcrypt, not Supabase Auth), that email only arrives if the same
+  address also exists as a Supabase Auth user. Outside production the API also returns
+  `dev_reset_url` so the flow can be exercised without an inbox.
 
 > For a higher-security deployment, move the token to an `HttpOnly` cookie. `localStorage` is used
 > here so the SPA and API can live on different origins without cookie/SameSite complexity.
@@ -399,7 +421,9 @@ Base URL: `https://<your-api-host>` · all `/api` routes return JSON.
 | `POST` | `/api/auth/register` | — | Create a user, return `{ token, user }` |
 | `POST` | `/api/auth/login` | — | Verify credentials, return `{ token, user }` |
 | `GET` | `/api/auth/me` | Bearer | Current user |
-| `POST` | `/api/auth/logout` | Bearer | Acknowledge logout (tokens are stateless; the client clears it) |
+| `POST` | `/api/auth/logout` | Bearer | Revoke the current token (jti denylist) |
+| `POST` | `/api/auth/forgot-password` | — | Always `200`; issues a single-use reset token, never reveals whether the email exists |
+| `POST` | `/api/auth/reset-password` | — | Redeem `{ token, password }`, bcrypt-hash and store the new password |
 
 ### Links
 
@@ -463,6 +487,7 @@ backward compatibility:
 |---|---|
 | `POST /api/auth/register` | 5 requests / minute / IP |
 | `POST /api/auth/login` | 10 requests / minute / IP |
+| `POST /api/auth/forgot-password` | 3 requests / 15 minutes / IP |
 | `POST /api/links` | 20 per hour per user |
 | `GET /:code` (redirects) | 100 / minute / IP |
 | `GET /api/health` | 30 / minute / IP |
@@ -492,6 +517,8 @@ linksnip/
 │   │   │   ├── Login.jsx
 │   │   │   ├── Register.jsx
 │   │   │   ├── Dashboard.jsx
+│   │   │   ├── ForgotPassword.jsx
+│   │   │   ├── ResetPassword.jsx
 │   │   │   └── NotFound.jsx
 │   │   ├── components/
 │   │   │   ├── Navbar.jsx

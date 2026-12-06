@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const CLIENT_DIST = path.resolve(__dirname, '../../frontend/dist')
 
-const SPA_ROUTES = ['/', '/login', '/register', '/dashboard']
+const SPA_ROUTES = ['/', '/login', '/register', '/dashboard', '/forgot-password', '/reset-password']
 
 export function createApp(db) {
   const app = express()

@@ -6,6 +6,7 @@ const DEFAULTS = {
   users: () => ({ created_at: new Date().toISOString() }),
   links: () => ({ title: null, clicks: 0, is_active: true, created_at: new Date().toISOString() }),
   clicks: () => ({ clicked_at: new Date().toISOString(), referrer: null, user_agent: null }),
+  password_resets: () => ({ used_at: null, created_at: new Date().toISOString() }),
 }
 
 function project(row, cols) {
@@ -82,7 +83,7 @@ class Query {
 }
 
 export function createMemoryClient() {
-  const store = { users: [], links: [], clicks: [] }
+  const store = { users: [], links: [], clicks: [], password_resets: [] }
   return {
     store,
     from(table) { return new Query(store, table) },

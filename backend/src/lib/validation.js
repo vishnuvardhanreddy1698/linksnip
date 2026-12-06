@@ -5,6 +5,7 @@ export const MAX_URL_LENGTH = 2048
 export const RESERVED_CODES = new Set([
   'api', 'auth', 'login', 'register', 'dashboard', 'admin', 'app', 'www',
   'static', 'assets', 'health', 'favicon.ico', 'robots.txt', 'terms', 'privacy',
+  'forgot-password', 'reset-password',
 ])
 
 export function isValidHttpUrl(value) {

@@ -6,6 +6,8 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import NotFound from './pages/NotFound.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 
 const TITLES = {
@@ -13,6 +15,8 @@ const TITLES = {
   '/login': 'Log in · LinkSnip',
   '/register': 'Create account · LinkSnip',
   '/dashboard': 'My links · LinkSnip',
+  '/forgot-password': 'Forgot password · LinkSnip',
+  '/reset-password': 'Reset password · LinkSnip',
 }
 
 function RouteTitle() {
@@ -63,6 +67,8 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
           <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

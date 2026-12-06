@@ -76,3 +76,19 @@ export const updateLinkSchema = z
     message: 'Nothing to update. Send `title` and/or `is_active`.',
     path: ['form'],
   })
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string({ message: 'Email is required.' })
+    .trim()
+    .toLowerCase()
+    .refine(isValidEmail, 'Enter a valid email address.'),
+})
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ message: 'Reset token is required.' }).trim().min(1, 'Reset token is required.'),
+  password: z
+    .string({ message: 'Password is required.' })
+    .min(8, 'Password must be at least 8 characters.')
+    .max(72, 'Password must be 72 characters or fewer.'),
+})
